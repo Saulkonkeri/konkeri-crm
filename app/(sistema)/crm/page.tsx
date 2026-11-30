@@ -824,7 +824,7 @@ export default function CRMPage() {
       .replace(/\n/g, '<br/>');
       
     const urlPortada = IMAGENES_GALERIA[imagenPortada] || IMAGENES_GALERIA.fachada;
-    const enlaceWhatsApp = `https://wa.me/593979469472?text=${encodeURIComponent(`Hola Saúl, recibí tu correo sobre Arienzo y me gustaría más información.`)}`;
+    const enlaceWhatsApp = `https://wa.me/593959520325?text=${encodeURIComponent(`Hola Saúl, recibí tu correo sobre Arienzo y me gustaría más información.`)}`;
     const enlaceCalendly = `https://calendly.com/saul-intriago/asesoria-inmobiliaria`;
 
     let colorFondoCabecera = '#21242E';
