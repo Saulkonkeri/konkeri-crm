@@ -35,6 +35,7 @@ type EventoWeb = {
 type VisitanteAgrupado = {
   visitor_id: string;
   email: string | null;
+  identidad: string | null;
   primeraVisita: Date;
   ultimaActividad: Date;
   sesiones: Set<string>;
@@ -42,6 +43,8 @@ type VisitanteAgrupado = {
   tiempoAcumuladoMin: number;
   score: number;
   fuentePrincipal: string;
+  esQR: boolean;
+  convertido: boolean;
   nivelInteraccion: 'ALTO' | 'MEDIO' | 'BAJO';
 };
 
@@ -72,7 +75,8 @@ const ACCIONES_SOLO_LANDING = [
   'REGISTRO_COMPLETADO',
   'DESCARGA_BROCHURE',
   'SOLICITUD_ACCESO_VIP',
-  'VISITA_CAPTURA'
+  'VISITA_CAPTURA',
+  'CLIC_INSTAGRAM'
 ];
 
 const ACCIONES_LANDING_PUBLICA = [
@@ -113,11 +117,19 @@ const formatAccionTexto = (str: string) => {
   return str.split('_').join(' ');
 };
 
+const esEventoQR = (ev: { metadata?: any; detalle?: string }) => {
+  const utm = String(ev.metadata?.utm_source || '').toLowerCase();
+  const det = String(ev.detalle || '').toLowerCase();
+  return utm.startsWith('qr') || det.includes('qr_valla') || det.includes('qr físico') || det.includes('qr valla');
+};
+
 const obtenerIconoFeed = (accion: string) => {
+  if (accion === 'ESCANEO_QR') return { icon: '📍', color: 'bg-amber-50 text-amber-800 border-amber-300' };
   if (accion.includes('LEAD') || accion.includes('REGISTRO')) return { icon: '🟢', color: 'bg-green-50 text-green-700 border-green-200' };
   if (accion.includes('BROCHURE')) return { icon: '📄', color: 'bg-blue-50 text-blue-700 border-blue-200' };
   if (accion.includes('WHATSAPP')) return { icon: '📱', color: 'bg-[#25D366]/10 text-[#1DA851] border-[#25D366]/30' };
   if (accion.includes('CALENDLY') || accion.includes('CITA')) return { icon: '🗓️', color: 'bg-purple-50 text-purple-700 border-purple-200' };
+  if (accion.includes('INSTAGRAM')) return { icon: '📸', color: 'bg-pink-50 text-pink-700 border-pink-200' };
   if (accion.includes('VIP') || accion.includes('INVENTARIO') || accion.includes('DISPONIBILIDAD')) return { icon: '🎯', color: 'bg-amber-50 text-amber-700 border-amber-200' };
   return { icon: '👁️', color: 'bg-neutral-100 text-neutral-600 border-neutral-200' };
 };
@@ -157,6 +169,7 @@ export default function RadarCentral() {
   const [visitantesAgrupados, setVisitantesAgrupados] = useState<VisitanteAgrupado[]>([]);
   const [cargandoWeb, setCargandoWeb] = useState(true);
   const [filtroTiempo, setFiltroTiempo] = useState('30d');
+  const [soloQR, setSoloQR] = useState(false);
   const [visitanteExpandido, setVisitanteExpandido] = useState<string | null>(null);
 
   useEffect(() => {
@@ -182,23 +195,29 @@ export default function RadarCentral() {
   };
 
   // ==========================================
-  // LÓGICA PESTAÑA 1: FEED EN VIVO
+  // LÓGICA PESTAÑA 1: FEED EN VIVO (CON ESCANEOS QR)
   // ==========================================
   const cargarFeedEnVivo = async () => {
     setCargandoFeed(true);
     try {
-      const { data: trackData } = await supabase.from('tracking_inventario')
+      const { data: trackDataRaw } = await supabase.from('tracking_inventario')
         .select('*')
-        .not('accion', 'in', '("SCROLL_50", "SCROLL_90", "VISITA_LANDING")')
+        .not('accion', 'in', '("SCROLL_50", "SCROLL_90")')
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(150);
+
+      // Oculta visitas normales de landing, pero MUESTRA los escaneos físicos de QR
+      const trackData = (trackDataRaw || []).filter(t => {
+        if (t.accion !== 'VISITA_LANDING') return true;
+        return esEventoQR(t);
+      });
 
       const { data: clientData } = await supabase.from('clientes')
         .select('id, nombres, apellidos, telefono, email, origen_captacion, origen, campana, created_at')
         .order('created_at', { ascending: false })
         .limit(50);
 
-      const emails = Array.from(new Set(trackData?.map(t => t.email_cliente?.toLowerCase().trim()).filter(e => e && e.includes('@'))));
+      const emails = Array.from(new Set(trackData.map(t => t.email_cliente?.toLowerCase().trim()).filter(e => e && e.includes('@'))));
       let lookup: Record<string, { nombre: string; telefono: string; id: string }> = {};
 
       if (emails.length > 0) {
@@ -213,23 +232,6 @@ export default function RadarCentral() {
       }
 
       const feedUnificado: ItemFeed[] = [];
-
-      trackData?.forEach(t => {
-        const emailNorm = t.email_cliente?.toLowerCase().trim();
-        const info = emailNorm ? lookup[emailNorm] : null;
-        const isAnon = !t.email_cliente || t.email_cliente === 'Anónimo';
-
-        feedUnificado.push({
-          id: `trk-${t.id}`,
-          fecha: new Date(t.created_at),
-          accion: t.accion,
-          detalle: t.detalle,
-          nombre: info ? info.nombre : (isAnon ? 'Visitante Anónimo' : t.email_cliente),
-          email: t.email_cliente,
-          telefono: info?.telefono,
-          cliente_id: info?.id
-        });
-      });
 
       clientData?.forEach(c => {
         const origenReal = c.origen_captacion || c.origen || 'Web';
@@ -247,11 +249,52 @@ export default function RadarCentral() {
         });
       });
 
+      trackData.forEach(t => {
+        const emailNorm = t.email_cliente?.toLowerCase().trim();
+        const info = emailNorm ? lookup[emailNorm] : null;
+        const isAnon = !t.email_cliente || t.email_cliente === 'Anónimo';
+        const qrDetectado = esEventoQR(t);
+        const accionMostrar = t.accion === 'VISITA_LANDING' && qrDetectado ? 'ESCANEO_QR' : t.accion;
+
+        // Si viene como "Nombre (0991234567)" desde el pop-up QR, separar nombre y teléfono
+        let nombreFinal = info ? info.nombre : (isAnon ? (qrDetectado ? 'Visitante QR Valla' : 'Visitante Anónimo') : t.email_cliente);
+        let telefonoFinal = info?.telefono || null;
+        if (!info && !isAnon && t.email_cliente && !t.email_cliente.includes('@')) {
+          const matchTel = t.email_cliente.match(/^(.+?)\s*\(([^)]+)\)$/);
+          if (matchTel) {
+            nombreFinal = matchTel[1].trim();
+            telefonoFinal = matchTel[2].trim();
+          }
+        }
+
+        feedUnificado.push({
+          id: `trk-${t.id}`,
+          fecha: new Date(t.created_at),
+          accion: accionMostrar,
+          detalle: t.detalle,
+          nombre: nombreFinal,
+          email: t.email_cliente?.includes('@') ? t.email_cliente : null,
+          telefono: telefonoFinal,
+          origen: qrDetectado ? 'QR Valla Obra' : null,
+          campana: t.metadata?.utm_source || null,
+          cliente_id: info?.id || null
+        });
+      });
+
       feedUnificado.sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
 
-      const feedFiltrado = feedUnificado.filter((v, i, a) =>
-        a.findIndex(t => (t.nombre === v.nombre && Math.abs(t.fecha.getTime() - v.fecha.getTime()) < 60000 && (t.accion.includes('LEAD') || t.accion.includes('REGISTRO')))) === i
-      );
+      // Evita duplicar "REGISTRO_COMPLETADO" cuando ya existe la tarjeta más completa de "NUEVO_LEAD" en el mismo minuto
+      const nombreBase = (n: string) => n.split('(')[0].trim().toLowerCase();
+      const feedFiltrado = feedUnificado.filter((item) => {
+        if (item.accion !== 'REGISTRO_COMPLETADO') return true;
+        const yaExisteLead = feedUnificado.some(
+          otro =>
+            otro.accion === 'NUEVO_LEAD' &&
+            nombreBase(otro.nombre) === nombreBase(item.nombre) &&
+            Math.abs(otro.fecha.getTime() - item.fecha.getTime()) < 90000
+        );
+        return !yaExisteLead;
+      });
 
       setFeedEnVivo(feedFiltrado.slice(0, 100));
     } catch (e) {
@@ -370,7 +413,7 @@ export default function RadarCentral() {
   };
 
   // ==========================================
-  // LÓGICA PESTAÑA 2: RADAR INVENTARIO (CON DETALLE INTERNO COMPLETO)
+  // LÓGICA PESTAÑA 2: RADAR INVENTARIO
   // ==========================================
   const generarAnalisisComercial = (sesion: SesionCliente) => {
     if (sesion.eventos.length === 0) return "Sin datos suficientes.";
@@ -404,7 +447,6 @@ export default function RadarCentral() {
     try {
       const { data } = await supabase.from('tracking_inventario').select('*').order('created_at', { ascending: false }).limit(2500);
       if (data) {
-        // 1. Mapear session_id y visitor_id a correos identificados para no perder ningún clic interno
         const sessionToEmail: Record<string, string> = {};
         const visitorToEmail: Record<string, string> = {};
         data.forEach(row => {
@@ -415,7 +457,6 @@ export default function RadarCentral() {
           }
         });
 
-        // 2. Filtrar solo eventos que pertenecen al inventario VIP (conservando VIO_PLANO, INICIO_COTIZACION, etc.)
         const dataFiltrada = data.filter(row => {
           if (ACCIONES_SOLO_LANDING.includes(row.accion)) return false;
           const emDirecto = (row.email_cliente || '').toLowerCase().trim();
@@ -423,7 +464,6 @@ export default function RadarCentral() {
             ? emDirecto
             : (row.session_id && sessionToEmail[row.session_id]) || (row.visitor_id && visitorToEmail[row.visitor_id]) || '';
 
-          // Solo incluir en Radar Inventario si tiene correo identificado o es explícitamente un evento de inventario
           const esEventoInventarioExplicito =
             row.accion.includes('INVENTARIO') ||
             row.accion.includes('VIP') ||
@@ -513,12 +553,12 @@ export default function RadarCentral() {
   };
 
   // ==========================================
-  // LÓGICA PESTAÑA 3: ACTIVIDAD WEB
+  // LÓGICA PESTAÑA 3: ACTIVIDAD WEB (INCLUYE QR SIN CORREO)
   // ==========================================
   const PESOS_EVENTOS: Record<string, number> = {
     'VISITA_LANDING': 1, 'SCROLL_50': 2, 'SCROLL_90': 3, 'VIO_ARQUITECTURA': 2, 'VIO_PLANO': 3,
-    'ABRIO_FORMULARIO': 6, 'ABRIO_CALENDLY': 8, 'CLIC_WHATSAPP': 10, 'CLIC_WHATSAPP_PLANO': 10,
-    'DESCARGA_BROCHURE': 12, 'REGISTRO_COMPLETADO': 15, 'INICIO_COTIZACION': 10
+    'CLIC_INSTAGRAM': 2, 'ABRIO_FORMULARIO': 6, 'ABRIO_CALENDLY': 8, 'CLIC_WHATSAPP': 10,
+    'CLIC_WHATSAPP_PLANO': 10, 'DESCARGA_BROCHURE': 12, 'REGISTRO_COMPLETADO': 15, 'INICIO_COTIZACION': 10
   };
 
   const cargarActividadWeb = async () => {
@@ -546,19 +586,24 @@ export default function RadarCentral() {
     const mapa = new Map<string, VisitanteAgrupado>();
 
     eventos.forEach(ev => {
-      const safeVisitorId = ev.visitor_id || ev.email_cliente || ev.session_id || `anon-${ev.id}`;
+      const safeVisitorId = ev.visitor_id || ev.session_id || (ev.email_cliente !== 'Anónimo' ? ev.email_cliente : null) || `anon-${ev.id}`;
+      const identidadValida = ev.email_cliente && ev.email_cliente !== 'Anónimo' ? ev.email_cliente.trim() : null;
+      const qr = esEventoQR(ev);
 
       if (!mapa.has(safeVisitorId)) {
         mapa.set(safeVisitorId, {
           visitor_id: safeVisitorId,
-          email: ev.email_cliente?.includes('@') ? ev.email_cliente : null,
+          email: identidadValida?.includes('@') ? identidadValida : null,
+          identidad: identidadValida,
           primeraVisita: new Date(ev.created_at),
           ultimaActividad: new Date(ev.created_at),
           sesiones: new Set([ev.session_id || 'unica']),
           eventos: [],
           tiempoAcumuladoMin: 0,
           score: 0,
-          fuentePrincipal: ev.metadata?.utm_source || ev.metadata?.referrer || 'Directo',
+          fuentePrincipal: ev.metadata?.utm_source || ev.metadata?.referrer || (qr ? 'qr_valla' : 'Directo'),
+          esQR: qr,
+          convertido: Boolean(identidadValida) || ev.accion === 'REGISTRO_COMPLETADO',
           nivelInteraccion: 'BAJO'
         });
       }
@@ -569,7 +614,22 @@ export default function RadarCentral() {
 
       const fechaEvento = new Date(ev.created_at);
       if (fechaEvento > visitante.ultimaActividad) visitante.ultimaActividad = fechaEvento;
-      if (ev.email_cliente && ev.email_cliente.includes('@')) visitante.email = ev.email_cliente;
+
+      if (identidadValida) {
+        visitante.identidad = identidadValida;
+        if (identidadValida.includes('@')) visitante.email = identidadValida;
+        visitante.convertido = true;
+      }
+      if (ev.accion === 'REGISTRO_COMPLETADO' || ev.accion === 'DESCARGA_BROCHURE') {
+        visitante.convertido = true;
+      }
+      if (qr) {
+        visitante.esQR = true;
+        visitante.fuentePrincipal = ev.metadata?.utm_source || 'qr_valla';
+      } else if (ev.metadata?.utm_source && visitante.fuentePrincipal === 'Directo') {
+        visitante.fuentePrincipal = ev.metadata.utm_source;
+      }
+
       visitante.score += PESOS_EVENTOS[ev.accion] || 1;
     });
 
@@ -601,22 +661,35 @@ export default function RadarCentral() {
     setVisitantesAgrupados(resultado);
   };
 
+  const visitantesVisibles = useMemo(() => {
+    return soloQR ? visitantesAgrupados.filter(v => v.esQR) : visitantesAgrupados;
+  }, [visitantesAgrupados, soloQR]);
+
+  const totalEscaneosQR = useMemo(() => {
+    return visitantesAgrupados.filter(v => v.esQR).length;
+  }, [visitantesAgrupados]);
+
   const metricas = useMemo(() => {
-    const unicos = visitantesAgrupados.length;
-    const totalSesiones = visitantesAgrupados.reduce((acc, v) => acc + v.sesiones.size, 0);
-    const recurrentes = visitantesAgrupados.filter(v => v.sesiones.size > 1).length;
-    const altoInteres = visitantesAgrupados.filter(v => v.nivelInteraccion === 'ALTO').length;
-    const conversiones = visitantesAgrupados.filter(v => v.email !== null).length;
+    const lista = visitantesVisibles;
+    const eventosBase = soloQR
+      ? lista.flatMap(v => v.eventos)
+      : eventosWeb;
+
+    const unicos = lista.length;
+    const totalSesiones = lista.reduce((acc, v) => acc + v.sesiones.size, 0);
+    const recurrentes = lista.filter(v => v.sesiones.size > 1).length;
+    const altoInteres = lista.filter(v => v.nivelInteraccion === 'ALTO').length;
+    const conversiones = lista.filter(v => v.convertido).length;
 
     const funnel = {
-      visitas: eventosWeb.filter(e => e.accion === 'VISITA_LANDING').length,
-      scroll50: eventosWeb.filter(e => e.accion === 'SCROLL_50').length,
-      intentosContacto: eventosWeb.filter(e => ['ABRIO_FORMULARIO', 'ABRIO_CALENDLY', 'CLIC_WHATSAPP', 'INICIO_COTIZACION'].includes(e.accion)).length,
+      visitas: eventosBase.filter(e => e.accion === 'VISITA_LANDING').length,
+      scroll50: eventosBase.filter(e => e.accion === 'SCROLL_50').length,
+      intentosContacto: eventosBase.filter(e => ['ABRIO_FORMULARIO', 'ABRIO_CALENDLY', 'CLIC_WHATSAPP', 'CLIC_WHATSAPP_PLANO', 'INICIO_COTIZACION'].includes(e.accion)).length,
       registros: conversiones
     };
 
     return { unicos, totalSesiones, recurrentes, altoInteres, conversiones, funnel };
-  }, [visitantesAgrupados, eventosWeb]);
+  }, [visitantesVisibles, eventosWeb, soloQR]);
 
   return (
     <div className="p-4 md:p-8 w-full max-w-7xl mx-auto bg-[#dce3eb] min-h-screen font-sans text-[#415364]">
@@ -673,7 +746,7 @@ export default function RadarCentral() {
                 {feedEnVivo.map((item, idx) => {
                   const style = obtenerIconoFeed(item.accion);
                   const isExpanded = feedExpandido === item.id;
-                  const isLeadInfo = item.email && item.email !== 'Anónimo';
+                  const isLeadInfo = Boolean((item.email && item.email !== 'Anónimo') || item.telefono || item.cliente_id);
 
                   return (
                     <div key={idx} className="relative flex items-start group">
@@ -687,7 +760,7 @@ export default function RadarCentral() {
                       >
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
                           <div>
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
                               <span className="text-[13px] font-bold text-[#415364]">{item.nombre}</span>
                               <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider border ${style.color}`}>
                                 {formatAccionTexto(item.accion)}
@@ -843,7 +916,7 @@ export default function RadarCentral() {
       )}
 
       {/* ============================================================== */}
-      {/* PESTAÑA 2: RADAR INVENTARIO (DETALLE INTERNO COMPLETO)          */}
+      {/* PESTAÑA 2: RADAR INVENTARIO                                     */}
       {/* ============================================================== */}
       {pestañaActiva === 'inventario' && (
         <div className="bg-white border border-neutral-200/60 rounded-2xl shadow-sm overflow-hidden animate-in fade-in slide-in-from-bottom-2 w-full">
@@ -1020,17 +1093,40 @@ export default function RadarCentral() {
       {/* ============================================================== */}
       {pestañaActiva === 'web' && (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 w-full">
-          <div className="flex justify-end gap-2 bg-white w-fit ml-auto p-1.5 rounded-xl shadow-sm border border-neutral-200/60">
-            {['hoy', '7d', '30d'].map(f => (
-              <button key={f} onClick={() => setFiltroTiempo(f)} className={`px-4 py-2 text-[10px] font-bold rounded-lg uppercase tracking-wider transition-colors ${filtroTiempo === f ? 'bg-[#415364] text-white shadow-sm' : 'bg-transparent text-[#415364]/60 hover:text-[#415364]'}`}>
-                {f === 'hoy' ? 'Hoy' : f === '7d' ? '7 Días' : '30 Días'}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* FILTRO RÁPIDO QR VALLA */}
+            <div className="flex items-center gap-2 bg-white p-1.5 rounded-xl shadow-sm border border-neutral-200/60">
+              <button
+                onClick={() => setSoloQR(false)}
+                className={`px-4 py-2 text-[10px] font-bold rounded-lg uppercase tracking-wider transition-colors ${!soloQR ? 'bg-[#21242E] text-white shadow-sm' : 'text-[#415364]/60 hover:text-[#415364]'}`}
+              >
+                Todo el Tráfico
               </button>
-            ))}
+              <button
+                onClick={() => setSoloQR(true)}
+                className={`px-4 py-2 text-[10px] font-bold rounded-lg uppercase tracking-wider transition-colors flex items-center gap-1.5 ${soloQR ? 'bg-amber-600 text-white shadow-sm' : 'text-amber-700 hover:bg-amber-50'}`}
+              >
+                <span>📍 Solo QR Valla</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[9px] ${soloQR ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}`}>
+                  {totalEscaneosQR}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex justify-end gap-2 bg-white p-1.5 rounded-xl shadow-sm border border-neutral-200/60">
+              {['hoy', '7d', '30d'].map(f => (
+                <button key={f} onClick={() => setFiltroTiempo(f)} className={`px-4 py-2 text-[10px] font-bold rounded-lg uppercase tracking-wider transition-colors ${filtroTiempo === f ? 'bg-[#415364] text-white shadow-sm' : 'bg-transparent text-[#415364]/60 hover:text-[#415364]'}`}>
+                  {f === 'hoy' ? 'Hoy' : f === '7d' ? '7 Días' : '30 Días'}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-5">
             <div className="bg-white p-5 rounded-2xl border border-neutral-200/60 shadow-sm transition-transform hover:-translate-y-1">
-              <span className="text-[9px] uppercase font-bold text-[#415364]/50 tracking-widest">Visitantes Únicos</span>
+              <span className="text-[9px] uppercase font-bold text-[#415364]/50 tracking-widest">
+                {soloQR ? 'Escaneos QR Únicos' : 'Visitantes Únicos'}
+              </span>
               <div className="text-3xl font-light text-[#415364] mt-1">{metricas.unicos}</div>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-neutral-200/60 shadow-sm transition-transform hover:-translate-y-1">
@@ -1057,7 +1153,9 @@ export default function RadarCentral() {
           <div className="bg-white p-6 md:p-8 rounded-2xl border border-neutral-200/60 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 text-center">
             <div className="flex-1">
               <div className="text-3xl font-light text-[#415364]">{metricas.funnel.visitas}</div>
-              <div className="text-[10px] font-bold uppercase text-[#415364]/50 tracking-widest mt-1">Visitas Web</div>
+              <div className="text-[10px] font-bold uppercase text-[#415364]/50 tracking-widest mt-1">
+                {soloQR ? 'Escaneos QR' : 'Visitas Web'}
+              </div>
             </div>
             <div className="hidden md:block text-[#415364]/20">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
@@ -1099,15 +1197,19 @@ export default function RadarCentral() {
                   {cargandoWeb && (
                     <tr><td colSpan={5} className="p-10 text-center text-[#415364]/40 font-bold uppercase tracking-widest text-[10px] animate-pulse">Analizando huellas digitales...</td></tr>
                   )}
-                  {!cargandoWeb && visitantesAgrupados.map((v) => (
+                  {!cargandoWeb && visitantesVisibles.length === 0 && (
+                    <tr><td colSpan={5} className="p-10 text-center text-[#415364]/40 font-bold uppercase tracking-widest text-[10px]">
+                      {soloQR ? 'Aún no hay escaneos del QR registrados en este periodo.' : 'No hay actividad web registrada en este periodo.'}
+                    </td></tr>
+                  )}
+                  {!cargandoWeb && visitantesVisibles.map((v) => (
                     <React.Fragment key={v.visitor_id}>
                       <tr className="hover:bg-[#dce3eb]/30 transition-colors">
                         <td className="p-5">
                           <div className="font-bold text-sm text-[#415364] whitespace-nowrap">
-                            {v.email && (
-                              <span className="text-green-700 bg-green-50 px-2.5 py-1 rounded-md border border-green-200 text-xs">✓ {v.email}</span>
-                            )}
-                            {!v.email && (
+                            {v.identidad ? (
+                              <span className="text-green-700 bg-green-50 px-2.5 py-1 rounded-md border border-green-200 text-xs">✓ {v.identidad}</span>
+                            ) : (
                               <span className="text-neutral-500">Anónimo #{v.visitor_id.substring(0, 6)}</span>
                             )}
                           </div>
@@ -1118,7 +1220,15 @@ export default function RadarCentral() {
                           <div className="text-[10px] text-[#415364]/50 mt-1.5 font-medium">{v.eventos.length} interacciones</div>
                         </td>
                         <td className="p-5">
-                          <span className="text-[10px] bg-[#dce3eb]/50 border border-[#415364]/10 px-2.5 py-1.5 rounded-md text-[#415364] font-mono font-bold whitespace-nowrap">{v.fuentePrincipal}</span>
+                          {v.esQR ? (
+                            <span className="text-[10px] bg-amber-50 border border-amber-300 px-2.5 py-1.5 rounded-md text-amber-800 font-mono font-bold whitespace-nowrap">
+                              📍 {v.fuentePrincipal}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] bg-[#dce3eb]/50 border border-[#415364]/10 px-2.5 py-1.5 rounded-md text-[#415364] font-mono font-bold whitespace-nowrap">
+                              {v.fuentePrincipal}
+                            </span>
+                          )}
                         </td>
                         <td className="p-5">
                           <span className={`text-[10px] font-bold px-2.5 py-1.5 rounded-md tracking-wider flex w-fit items-center gap-1.5 whitespace-nowrap ${v.nivelInteraccion === 'ALTO' ? 'bg-[#ea0029]/10 text-[#ea0029] border border-[#ea0029]/20' : v.nivelInteraccion === 'MEDIO' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-[#415364]/5 text-[#415364]/60 border border-[#415364]/10'}`}>
