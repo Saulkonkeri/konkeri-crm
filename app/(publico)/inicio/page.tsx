@@ -5,6 +5,9 @@ import { supabase } from '@/lib/supabase';
 import Script from 'next/script';
 import PopupVallaQR from './PopupVallaQR';
 
+const WHATSAPP_ARIENZO = '593959520325';
+const INSTAGRAM_ARIENZO = 'https://instagram.com/arienzoliving';
+
 // Generador de UUID matemático (Para que no falle el radar)
 const generateUUID = () => {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
@@ -144,7 +147,9 @@ export default function ArienzoLandingPremium() {
     }
     try {
       const emailConocido = localStorage.getItem('arienzo_lead_email') || formData.email || formBrochure.email;
+      const visitorId = localStorage.getItem('arienzo_visitor_id') || generateUUID();
       await supabase.from('tracking_inventario').insert([{
+        visitor_id: visitorId,
         session_id: sessionStorage.getItem('arienzo_session_id') || generateUUID(),
         email_cliente: emailConocido || 'Anónimo',
         accion,
@@ -727,7 +732,7 @@ export default function ArienzoLandingPremium() {
                   </button>
                   
                   <a 
-                    href={modeloActivo.agotado ? '#' : `https://wa.me/593979469472?text=${encodeURIComponent(`Hola, quiero cotizar el modelo de ${modeloActivo.area} de ${modeloActivo.dorms} dormitorio(s) en el proyecto Arienzo.`)}`}
+                    href={modeloActivo.agotado ? '#' : `https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(`Hola, quiero cotizar el modelo de ${modeloActivo.area} de ${modeloActivo.dorms} dormitorio(s) en el proyecto Arienzo.`)}`}
                     target={modeloActivo.agotado ? '_self' : '_blank'}
                     rel="noopener noreferrer"
                     onClick={(e) => { 
@@ -923,6 +928,24 @@ export default function ArienzoLandingPremium() {
               Registrarse
             </button>
           </div>
+
+          {/* INDICADOR DISCRETO DE ASESOR ACTIVO EN WHATSAPP */}
+          <a
+            href={`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent('Hola, estoy viendo la página de Arienzo Living y me gustaría conversar con un asesor.')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackEventRadar('CLIC_WHATSAPP', 'Hizo clic en Asesor Activo (WhatsApp) al final de la landing')}
+            className="mt-8 inline-flex items-center gap-3 px-5 py-2.5 rounded-full bg-white/90 backdrop-blur-sm border border-[#EAE3DC] hover:border-[#25D366]/60 shadow-sm hover:shadow-md transition-all duration-300 group"
+          >
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#25D366]"></span>
+            </span>
+            <span className="text-[10px] md:text-[11px] font-bold uppercase tracking-[0.15em] text-neutral-700 group-hover:text-[#128C7E] transition-colors">
+              Asesor activo ahora · Escribir por WhatsApp
+            </span>
+            <span className="text-neutral-400 group-hover:text-[#128C7E] group-hover:translate-x-0.5 transition-all text-xs">→</span>
+          </a>
         </div>
       </section>
 
@@ -1113,7 +1136,7 @@ export default function ArienzoLandingPremium() {
             ) : (
               <div className="text-center py-8">
                 <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6 text-3xl shadow-inner">
-                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                 </div>
                 <h3 className="text-2xl font-medium text-neutral-900 mb-3 tracking-tight">¡Descarga en curso!</h3>
                 <p className="text-sm text-neutral-500 font-medium leading-relaxed mb-8">
@@ -1168,8 +1191,23 @@ export default function ArienzoLandingPremium() {
               className="w-[140px] md:w-[170px] h-auto opacity-90" 
             />
           </div>
-          <div className="text-[10px] md:text-[11px] font-medium opacity-60 text-center md:text-right order-3 md:order-3">
-            © {new Date().getFullYear()} Todos los derechos reservados.
+          <div className="flex flex-col items-center md:items-end gap-2 order-3 md:order-3">
+            <a
+              href={INSTAGRAM_ARIENZO}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEventRadar('CLIC_INSTAGRAM', 'Hizo clic en Instagram desde el footer')}
+              className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-[#D1C292] transition-colors text-[11px] font-medium tracking-wider"
+              aria-label="Instagram Arienzo Living"
+            >
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+              </svg>
+              <span>@arienzoliving</span>
+            </a>
+            <div className="text-[10px] md:text-[11px] font-medium opacity-60 text-center md:text-right">
+              © {new Date().getFullYear()} Todos los derechos reservados.
+            </div>
           </div>
         </div>
       </footer>
