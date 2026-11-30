@@ -8,7 +8,6 @@ import PopupVallaQR from './PopupVallaQR';
 const WHATSAPP_ARIENZO = '593959520325';
 const INSTAGRAM_ARIENZO = 'https://instagram.com/arienzoliving';
 
-// Generador de UUID matemático (Para que no falle el radar)
 const generateUUID = () => {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
     var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
@@ -56,8 +55,9 @@ export default function ArienzoLandingPremium() {
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/Arienzo-Plaza-Comercial-1-1.jpg"
   ], []);
 
+  // Solo 3 repeticiones (18 nodos en lugar de 90) para mantener fluidez en móvil
   const imagenesInfinitas = useMemo(() => {
-    return Array(15).fill(imagenesGaleria).flat();
+    return Array(3).fill(imagenesGaleria).flat();
   }, [imagenesGaleria]);
 
   useEffect(() => {
@@ -97,46 +97,46 @@ export default function ArienzoLandingPremium() {
           console.error(err);
         }
       };
-      
+
       registrarVisitaInicial();
     }
 
-    // Scroll Tracking para Facebook Pixel
+    // Scroll optimizado con requestAnimationFrame y listener pasivo
+    let ticking = false;
     const handleScrollNav = () => {
-      setScrolled(window.scrollY > 50);
-      
-      const scrolledPercentage = (window.scrollY / (document.documentElement.scrollHeight - window.innerHeight)) * 100;
-      if (scrolledPercentage >= 50 && !sessionStorage.getItem('scroll_50')) {
-        if (typeof window !== 'undefined' && (window as any).fbq) (window as any).fbq('trackCustom', 'SCROLL_50');
-        sessionStorage.setItem('scroll_50', 'true');
-      }
-      if (scrolledPercentage >= 90 && !sessionStorage.getItem('scroll_90')) {
-        if (typeof window !== 'undefined' && (window as any).fbq) (window as any).fbq('trackCustom', 'SCROLL_90');
-        sessionStorage.setItem('scroll_90', 'true');
-      }
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        const y = window.scrollY;
+        setScrolled(y > 50);
+
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        if (maxScroll > 0) {
+          const scrolledPercentage = (y / maxScroll) * 100;
+          if (scrolledPercentage >= 50 && !sessionStorage.getItem('scroll_50')) {
+            if ((window as any).fbq) (window as any).fbq('trackCustom', 'SCROLL_50');
+            sessionStorage.setItem('scroll_50', 'true');
+          }
+          if (scrolledPercentage >= 90 && !sessionStorage.getItem('scroll_90')) {
+            if ((window as any).fbq) (window as any).fbq('trackCustom', 'SCROLL_90');
+            sessionStorage.setItem('scroll_90', 'true');
+          }
+        }
+        ticking = false;
+      });
     };
-    
-    window.addEventListener('scroll', handleScrollNav);
-    
+
+    window.addEventListener('scroll', handleScrollNav, { passive: true });
+
     if (carruselRef.current) {
       setTimeout(() => {
-        if (carruselRef.current && carruselRef.current.children.length > 5) {
-          const itemCentral = carruselRef.current.children[5] as HTMLElement;
+        if (carruselRef.current && carruselRef.current.children.length > 6) {
+          const itemCentral = carruselRef.current.children[6] as HTMLElement;
           const scrollPos = itemCentral.offsetLeft - (window.innerWidth / 2) + (itemCentral.clientWidth / 2);
           carruselRef.current.scrollTo({ left: scrollPos, behavior: 'instant' });
         }
       }, 200);
     }
-
-    // Carga de imágenes pesadas retrasada
-    const preloadImages = () => {
-      const imagesToPreload = [...modelosArienzo.map(m => m.imagen)];
-      imagesToPreload.forEach((src) => {
-        const img = new window.Image();
-        img.src = src;
-      });
-    };
-    setTimeout(preloadImages, 3500);
 
     return () => window.removeEventListener('scroll', handleScrollNav);
   }, []);
@@ -338,8 +338,8 @@ export default function ArienzoLandingPremium() {
   return (
     <div className="min-h-screen bg-[#F9F7F5] text-neutral-800 selection:bg-[#964B36] selection:text-white overflow-x-hidden" style={{ fontFamily: 'Montserrat, sans-serif' }}>
       
-      {/* Script de Facebook Pixel nativo de Next.js */}
-      <Script id="facebook-pixel" strategy="afterInteractive">
+      {/* Script de Facebook Pixel con carga diferida para no frenar el primer pintado */}
+      <Script id="facebook-pixel" strategy="lazyOnload">
         {`
           !function(f,b,e,v,n,t,s)
           {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -372,14 +372,14 @@ export default function ArienzoLandingPremium() {
       </header>
 
       {/* 1. HERO INMERSIVO */}
-      <section className="relative h-[100vh] min-h-[650px] flex flex-col items-center justify-center">
+      <section className="relative h-[100vh] min-h-[650px] flex flex-col items-center justify-center bg-[#21242E]">
         <img 
           src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-PISCINA-PARA-PAGINA.jpg" 
           alt="Arienzo Fachada"
           className="absolute inset-0 w-full h-full object-cover z-0"
           fetchPriority="high"
           loading="eager"
-          decoding="sync"
+          decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/20 to-black/60 z-0"></div>
 
@@ -395,7 +395,6 @@ export default function ArienzoLandingPremium() {
             <span className="font-light italic text-[#F9F7F5]">una buena ubicación.</span>
           </h1>
           
-          {/* TEXTOS SECUNDARIOS Y PRECIO ULTRA LIMPIO Y LEÍBLE */}
           <div className="mb-10 md:mb-12 flex flex-col items-center gap-3">
             <p className="text-base md:text-lg text-white/90 font-medium max-w-2xl mx-auto leading-relaxed drop-shadow-md">
               Colección exclusiva de solo <strong className="text-white font-bold">22 departamentos premium</strong> de 1, 2 y 3 dormitorios.
@@ -438,7 +437,6 @@ export default function ArienzoLandingPremium() {
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-16 items-center">
             
-            {/* Textos de ubicación */}
             <div className="md:col-span-5 z-10 order-2 md:order-1">
               <div className="flex items-center gap-4 mb-6">
                 <div className="h-[2px] w-8 bg-[#964B36]"></div>
@@ -452,7 +450,6 @@ export default function ArienzoLandingPremium() {
               </p>
             </div>
 
-            {/* Contenedor de la Imagen del Mapa */}
             <div className="md:col-span-7 relative order-1 md:order-2 flex justify-center md:justify-end">
               <div className="relative w-full max-w-[600px]">
                 
@@ -522,7 +519,7 @@ export default function ArienzoLandingPremium() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="group bg-white rounded-2xl overflow-hidden border border-[#EAE3DC] shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-2">
-              <div className="aspect-[4/3] overflow-hidden relative">
+              <div className="aspect-[4/3] overflow-hidden relative bg-[#EAE3DC]">
                 <img 
                   src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-PISCINA-PARA-PAGINA.jpg" 
                   alt="Piscina" 
@@ -541,7 +538,7 @@ export default function ArienzoLandingPremium() {
             </div>
 
              <div className="group bg-white rounded-2xl overflow-hidden border border-[#EAE3DC] shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-2">
-              <div className="aspect-[4/3] overflow-hidden relative">
+              <div className="aspect-[4/3] overflow-hidden relative bg-[#EAE3DC]">
                 <img 
                   src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-living-arienzo.jpg" 
                   alt="Living" 
@@ -560,7 +557,7 @@ export default function ArienzoLandingPremium() {
             </div>
 
              <div className="group bg-white rounded-2xl overflow-hidden border border-[#EAE3DC] shadow-sm hover:shadow-xl transition-all duration-500 hover:-translate-y-2">
-              <div className="aspect-[4/3] overflow-hidden relative">
+              <div className="aspect-[4/3] overflow-hidden relative bg-[#EAE3DC]">
                 <img 
                   src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/Arienzo-Plaza-Comercial-1-1.jpg" 
                   alt="Comercial" 
@@ -581,17 +578,14 @@ export default function ArienzoLandingPremium() {
         </div>
       </section>
 
-      {/* ========================================================================= */}
       {/* 4.5. ESPACIOS DE AUTOR */}
-      {/* ========================================================================= */}
       <section className="py-24 md:py-32 px-4 md:px-8 bg-[#FDFCFB] border-y border-[#EAE3DC] font-sans relative overflow-hidden">
         
-        {/* Fondo Arquitectónico Premium */}
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808008_1px,transparent_1px),linear-gradient(to_bottom,#80808008_1px,transparent_1px)] bg-[size:48px_48px] z-0"></div>
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-3xl h-[1px] bg-gradient-to-r from-transparent via-[#D1C292]/50 to-transparent z-0"></div>
         
-        <div className="absolute -left-20 top-20 w-[500px] h-[500px] bg-[#964B36]/5 rounded-full blur-[100px] pointer-events-none z-0"></div>
-        <div className="absolute -right-20 bottom-10 w-[500px] h-[500px] bg-[#D1C292]/10 rounded-full blur-[100px] pointer-events-none z-0"></div>
+        <div className="hidden md:block absolute -left-20 top-20 w-[500px] h-[500px] bg-[#964B36]/5 rounded-full blur-[100px] pointer-events-none z-0"></div>
+        <div className="hidden md:block absolute -right-20 bottom-10 w-[500px] h-[500px] bg-[#D1C292]/10 rounded-full blur-[100px] pointer-events-none z-0"></div>
 
         <div className="max-w-5xl mx-auto relative z-10">
           
@@ -620,7 +614,6 @@ export default function ArienzoLandingPremium() {
                 onClick={() => abrirPlanoInteractivo(mod)}
                 className="group relative flex flex-col items-center justify-center py-4 px-2 w-full h-20 md:h-24 rounded-2xl transition-all duration-500 border-[2px] border-dashed border-[#D1C292]/70 bg-white/90 backdrop-blur-sm shadow-[0_8px_20px_rgba(0,0,0,0.03)] hover:bg-white hover:border-solid hover:border-[#964B36]/70 hover:shadow-[0_20px_40px_rgba(150,75,54,0.15)] hover:-translate-y-2 overflow-hidden"
               >
-                {/* Etiqueta de SOLD OUT si el modelo está agotado */}
                 {mod.agotado && (
                   <div className="absolute top-2 -right-6 bg-red-800 text-white text-[8px] font-bold tracking-widest uppercase py-1 px-8 transform rotate-45 shadow-sm opacity-90 z-10">
                     Sold Out
@@ -677,6 +670,7 @@ export default function ArienzoLandingPremium() {
                   src={modeloActivo.imagen} 
                   alt={`Plano Arienzo ${modeloActivo.area}`}
                   className="max-w-full max-h-full object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-[1.02]"
+                  decoding="async"
                 />
                 <div className="absolute bottom-3 right-3 sm:bottom-5 sm:right-5 bg-white/90 backdrop-blur-md rounded-full p-2.5 sm:p-3 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shadow-md text-[#964B36] animate-pulse md:animate-none">
                   <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
@@ -845,7 +839,7 @@ export default function ArienzoLandingPremium() {
       {/* 6. VISIÓN DE INVERSIÓN */}
       <section className="py-16 md:py-24 px-6 bg-[#FDFCFB] relative border-t border-[#EAE3DC] overflow-hidden">
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:40px_40px]"></div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#D1C292]/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
+        <div className="hidden md:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#D1C292]/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
         
         <div className="max-w-3xl mx-auto text-center relative z-10">
           <div className="w-[1px] h-12 bg-gradient-to-b from-transparent to-[#964B36] mx-auto mb-6"></div>
@@ -902,7 +896,7 @@ export default function ArienzoLandingPremium() {
 
       {/* 8. CERRADA FINAL */}
       <section className="py-20 md:py-28 bg-[#F9F7F5] text-center px-6 relative border-b-[2px] border-[#D1C292] overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] md:w-[600px] h-[300px] md:h-[600px] bg-[#D1C292]/20 rounded-full blur-[80px] pointer-events-none select-none z-0"></div>
+        <div className="hidden md:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#D1C292]/20 rounded-full blur-[80px] pointer-events-none select-none z-0"></div>
         
         <div className="max-w-2xl mx-auto flex flex-col items-center relative z-10">
           <h2 className="text-[11px] font-bold tracking-[0.3em] text-[#964B36] uppercase mb-4">Colección Limitada</h2>
@@ -929,7 +923,6 @@ export default function ArienzoLandingPremium() {
             </button>
           </div>
 
-          {/* INDICADOR DISCRETO DE ASESOR ACTIVO EN WHATSAPP */}
           <a
             href={`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent('Hola, estoy viendo la página de Arienzo Living y me gustaría conversar con un asesor.')}`}
             target="_blank"
