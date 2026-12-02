@@ -7,36 +7,36 @@ const WHATSAPP_ARIENZO = '593959520325';
 const RENDER_FRONTAL = 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-Exterior-Frontal.jpg';
 const PISOS_EDIFICIO = [6, 5, 4, 3, 2];
 
-// INVENTARIO DE RESPALDO (PLAN B por si falla el internet o Supabase)
+// INVENTARIO DE RESPALDO (Alineado a los metrajes vigentes de planos)
 const INVENTARIO_FALLBACK = [
   { id: '604', piso: 6, tipo: '2 Dormitorios', vista: 'Wyndham Poseidón / Mar', precio: 205865, area: 106.65, estado: 'RESERVADO' },
-  { id: '603', piso: 6, tipo: '3 Dorms (Esquinero)', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 293967, area: 152.72, estado: 'DISPONIBLE' },
-  { id: '602', piso: 6, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 169369, area: 86.60, estado: 'DISPONIBLE' },
-  { id: '601', piso: 6, tipo: '3 Dormitorios', vista: 'La Quadra / Umiña / Mar', precio: 308760, area: 158.54, estado: 'RESERVADO' },
+  { id: '603', piso: 6, tipo: '3 Dorms (Esquinero)', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 293967, area: 150.14, estado: 'DISPONIBLE' },
+  { id: '602', piso: 6, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 169369, area: 86.78, estado: 'DISPONIBLE' },
+  { id: '601', piso: 6, tipo: '3 Dormitorios', vista: 'La Quadra / Umiña / Mar', precio: 308760, area: 158.77, estado: 'RESERVADO' },
   { id: '504', piso: 5, tipo: '2 Dormitorios', vista: 'Wyndham Poseidón / Mar', precio: 201794, area: 106.65, estado: 'RESERVADO' },
-  { id: '503', piso: 5, tipo: '3 Dorms (Esquinero)', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 290840, area: 152.72, estado: 'DISPONIBLE' },
-  { id: '502', piso: 5, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 165702, area: 86.60, estado: 'DISPONIBLE' },
-  { id: '501', piso: 5, tipo: '3 Dormitorios', vista: 'La Quadra / Umiña / Mar', precio: 303228, area: 158.54, estado: 'DISPONIBLE' },
+  { id: '503', piso: 5, tipo: '3 Dorms (Esquinero)', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 290840, area: 150.14, estado: 'DISPONIBLE' },
+  { id: '502', piso: 5, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 165702, area: 86.78, estado: 'DISPONIBLE' },
+  { id: '501', piso: 5, tipo: '3 Dormitorios', vista: 'La Quadra / Umiña / Mar', precio: 303228, area: 158.77, estado: 'DISPONIBLE' },
 
   // PISO 4 - 5 UNIDADES
-  { id: '401', piso: 4, tipo: '1 Dormitorio', vista: 'Vista a la Ciudad', precio: 132000, area: 70.25, estado: 'DISPONIBLE' },
-  { id: '405', piso: 4, tipo: '2 Dormitorios', vista: 'Wyndham Poseidón / Mar', precio: 154000, area: 78.87, estado: 'DISPONIBLE' },
-  { id: '404', piso: 4, tipo: '2 Dormitorios', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 286000, area: 152.68, estado: 'DISPONIBLE' },
-  { id: '403', piso: 4, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 163000, area: 86.76, estado: 'DISPONIBLE' },
+  { id: '401', piso: 4, tipo: '1 Dormitorio', vista: 'Vista a la Ciudad', precio: 132000, area: 69.43, estado: 'DISPONIBLE' },
+  { id: '405', piso: 4, tipo: '2 Dormitorios', vista: 'Wyndham Poseidón / Mar', precio: 154000, area: 100.02, estado: 'DISPONIBLE' },
+  { id: '404', piso: 4, tipo: '2 Dormitorios', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 286000, area: 129.42, estado: 'DISPONIBLE' },
+  { id: '403', piso: 4, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 163000, area: 86.78, estado: 'DISPONIBLE' },
   { id: '402', piso: 4, tipo: '2 Dormitorios', vista: 'La Quadra / Umiña / Mar', precio: 223000, area: 121.61, estado: 'DISPONIBLE' },
 
   // PISO 3 - 5 UNIDADES
-  { id: '301', piso: 3, tipo: '1 Dormitorio', vista: 'Vista a la Ciudad', precio: 131529, area: 70.25, estado: 'DISPONIBLE' },
-  { id: '305', piso: 3, tipo: '2 Dormitorios', vista: 'Wyndham Poseidón / Mar', precio: 152779, area: 78.87, estado: 'DISPONIBLE' },
-  { id: '304', piso: 3, tipo: '2 Dormitorios', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 284732, area: 152.68, estado: 'DISPONIBLE' },
-  { id: '303', piso: 3, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 161128, area: 86.76, estado: 'DISPONIBLE' },
+  { id: '301', piso: 3, tipo: '1 Dormitorio', vista: 'Vista a la Ciudad', precio: 131529, area: 69.43, estado: 'DISPONIBLE' },
+  { id: '305', piso: 3, tipo: '2 Dormitorios', vista: 'Wyndham Poseidón / Mar', precio: 152779, area: 100.02, estado: 'DISPONIBLE' },
+  { id: '304', piso: 3, tipo: '2 Dormitorios', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 284732, area: 129.42, estado: 'DISPONIBLE' },
+  { id: '303', piso: 3, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 161128, area: 86.78, estado: 'DISPONIBLE' },
   { id: '302', piso: 3, tipo: '2 Dormitorios', vista: 'La Quadra / Umiña / Mar', precio: 221487, area: 121.61, estado: 'DISPONIBLE' },
 
   // PISO 2 - 4 UNIDADES
   { id: '204', piso: 2, tipo: '2 Dormitorios', vista: 'Wyndham Poseidón / Mar', precio: 195000, area: 106.65, estado: 'DISPONIBLE' },
-  { id: '203', piso: 2, tipo: '3 Dorms (Esquinero)', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 281458, area: 152.72, estado: 'DISPONIBLE' },
-  { id: '202', piso: 2, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 159095, area: 86.60, estado: 'RESERVADO' },
-  { id: '201', piso: 2, tipo: '3 Dormitorios', vista: 'La Quadra / Umiña / Mar', precio: 295000, area: 158.54, estado: 'DISPONIBLE' },
+  { id: '203', piso: 2, tipo: '3 Dorms (Esquinero)', vista: 'Panorámica a La Quadra / Umiña / Mar', precio: 281458, area: 150.14, estado: 'DISPONIBLE' },
+  { id: '202', piso: 2, tipo: '1 Dormitorio', vista: 'La Quadra / Umiña / Mar', precio: 159095, area: 86.78, estado: 'RESERVADO' },
+  { id: '201', piso: 2, tipo: '3 Dormitorios', vista: 'La Quadra / Umiña / Mar', precio: 295000, area: 158.77, estado: 'DISPONIBLE' },
 ];
 
 const LAYOUT_FACHADA: Record<number, string[]> = {
@@ -152,17 +152,10 @@ export default function ReservaExpressPage() {
   const [formData, setFormData] = useState({ nombres: '', cedula: '', email: '', telefono: '' });
   const [cargandoReserva, setCargandoReserva] = useState(false);
 
-  useEffect(() => {
-    const id = localStorage.getItem('arienzo_session_id') || `sess_${Math.random().toString(36).substring(2, 11)}`;
-    localStorage.setItem('arienzo_session_id', id);
-    setSessionId(id);
-    registrarAccionInicial('VISITA_LANDING', 'Ingresó al Inventario VIP');
-  }, []);
-
-  const registrarAccionInicial = async (accion: string, detalleAdicional?: string) => {
+  const registrarAccionInicial = async (sid: string, accion: string, detalleAdicional?: string) => {
     try {
       const { error } = await supabase.from('tracking_inventario').insert([{
-        session_id: sessionId || 'sess_init',
+        session_id: sid,
         accion: accion,
         detalle: detalleAdicional || null,
         metadata: { url: window.location.href }
@@ -173,11 +166,30 @@ export default function ReservaExpressPage() {
     }
   };
 
+  useEffect(() => {
+    const id = localStorage.getItem('arienzo_session_id') || `sess_${Math.random().toString(36).substring(2, 11)}`;
+    localStorage.setItem('arienzo_session_id', id);
+    setSessionId(id);
+    registrarAccionInicial(id, 'VISITA_LANDING', 'Ingresó al Inventario VIP');
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (planoUrlActivo) setPlanoUrlActivo(null);
+      else if (vistaActiva) setVistaActiva(null);
+      else if (unidadSeleccionada) setUnidadSeleccionada(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [planoUrlActivo, vistaActiva, unidadSeleccionada]);
+
   const registrarAccion = async (accion: string, idUnidad?: string, detalleAdicional?: string) => {
     const correoActivo = formData.email || emailAcceso || null;
+    const sid = sessionId || localStorage.getItem('arienzo_session_id') || 'sess_init';
     try {
       const { error } = await supabase.from('tracking_inventario').insert([{
-        session_id: sessionId,
+        session_id: sid,
         email_cliente: correoActivo,
         accion: accion,
         unidad_id: idUnidad || null,
@@ -245,9 +257,34 @@ export default function ReservaExpressPage() {
     return traducirTipologia(tipoUnidad) === filtro;
   };
 
+  // Metraje mínimo calculado en vivo desde el inventario real para cada tipología
+  const metrajesMinimos = useMemo(() => {
+    const calcularMin = (tipo: string, defecto: number) => {
+      const unidadesTipo = inventario.filter(u => coincideFiltro(u.tipo, tipo) && Number(u.area) > 0);
+      const disponibles = unidadesTipo.filter(u => !esReservado(u.estado));
+      const base = disponibles.length > 0 ? disponibles : unidadesTipo;
+      if (base.length === 0) return defecto;
+      const menor = Math.min(...base.map(u => Number(u.area)));
+      return Math.floor(menor);
+    };
+
+    return {
+      '1 Dormitorio': calcularMin('1 Dormitorio', 69),
+      '2 Dormitorios': calcularMin('2 Dormitorios', 100),
+      '3 Dormitorios': calcularMin('3 Dormitorios', 150),
+    };
+  }, [inventario]);
+
   const disponiblesEnFiltro = useMemo(() => {
     return inventario.filter(u => !esReservado(u.estado) && coincideFiltro(u.tipo, filtroTipo)).length;
   }, [inventario, filtroTipo]);
+
+  const volverAFiltro = () => {
+    setUnidadSeleccionada(null);
+    setVistaActiva(null);
+    setPlanoUrlActivo(null);
+    setPaso('filtro');
+  };
 
   const notificarIngresoSilencioso = async (email: string) => {
     try {
@@ -323,6 +360,9 @@ export default function ReservaExpressPage() {
   };
 
   const seleccionarFiltro = (tipo: string) => {
+    setUnidadSeleccionada(null);
+    setVistaActiva(null);
+    setPlanoUrlActivo(null);
     setFiltroTipo(tipo);
     setPaso('mapa');
     registrarAccion('USO_FILTRO', undefined, `Buscó tipología: ${tipo}`);
@@ -360,7 +400,7 @@ export default function ReservaExpressPage() {
             <div className="flex items-center justify-start">
               {paso === 'mapa' && (
                 <button
-                  onClick={() => setPaso('filtro')}
+                  onClick={volverAFiltro}
                   className="inline-flex items-center gap-1.5 bg-[#F4F1EC] border border-[#D8CFC2] hover:border-[#964B36] text-[#21242E] hover:text-[#964B36] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold tracking-wide transition-all"
                 >
                   <ArrowLeftIcon />
@@ -372,7 +412,7 @@ export default function ReservaExpressPage() {
 
             <div
               className="text-center cursor-pointer flex justify-center items-center hover:opacity-80 transition-opacity"
-              onClick={() => setPaso('filtro')}
+              onClick={volverAFiltro}
             >
               <img
                 src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-terracota.svg"
@@ -428,6 +468,7 @@ export default function ReservaExpressPage() {
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={emailAcceso}
                   onChange={(e) => setEmailAcceso(e.target.value)}
                   placeholder="tucorreo@ejemplo.com"
@@ -462,7 +503,7 @@ export default function ReservaExpressPage() {
               : 'w-full max-w-4xl px-4 sm:px-6 py-8 md:py-12 flex flex-col items-center justify-center flex-1'
           }
         >
-          {/* PASO 2: SELECCIÓN DE TIPOLOGÍA (GRANDE, CLARA Y CON PRESENCIA) */}
+          {/* PASO 2: SELECCIÓN DE TIPOLOGÍA CON METRAJES REALES */}
           {paso === 'filtro' && (
             <div className="w-full max-w-3xl mx-auto text-center space-y-7 md:space-y-10 animate-in zoom-in-95 duration-500">
               <div className="space-y-3">
@@ -479,9 +520,27 @@ export default function ReservaExpressPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
                 {[
-                  { num: '1', titulo: '1 Dormitorio', labelDesktop: 'Dormitorio', valor: '1 Dormitorio', desc: 'Desde 70 m²' },
-                  { num: '2', titulo: '2 Dormitorios', labelDesktop: 'Dormitorios', valor: '2 Dormitorios', desc: 'Desde 78 m²' },
-                  { num: '3', titulo: '3 Dormitorios', labelDesktop: 'Dormitorios', valor: '3 Dormitorios', desc: 'Desde 152 m²' },
+                  {
+                    num: '1',
+                    titulo: '1 Dormitorio',
+                    labelDesktop: 'Dormitorio',
+                    valor: '1 Dormitorio' as const,
+                    desc: `Desde ${metrajesMinimos['1 Dormitorio']} m²`,
+                  },
+                  {
+                    num: '2',
+                    titulo: '2 Dormitorios',
+                    labelDesktop: 'Dormitorios',
+                    valor: '2 Dormitorios' as const,
+                    desc: `Desde ${metrajesMinimos['2 Dormitorios']} m²`,
+                  },
+                  {
+                    num: '3',
+                    titulo: '3 Dormitorios',
+                    labelDesktop: 'Dormitorios',
+                    valor: '3 Dormitorios' as const,
+                    desc: `Desde ${metrajesMinimos['3 Dormitorios']} m²`,
+                  },
                 ].map((item) => (
                   <button
                     key={item.valor}
@@ -669,7 +728,7 @@ export default function ReservaExpressPage() {
                                 {!desactivado && (
                                   <>
                                     <span className="hidden md:block mt-1 text-[11px] font-semibold text-[#21242E] leading-tight truncate max-w-full px-1">
-                                      {Math.round(unidad.area)} m² · Ver precio
+                                      {unidad.area} m² · Ver precio
                                     </span>
                                     <span className="md:hidden mt-1 w-2 h-2 rounded-full bg-[#964B36]" />
                                   </>
@@ -709,12 +768,13 @@ export default function ReservaExpressPage() {
               onClick={() => setVistaActiva(null)}
             >
               <div
-                className="relative w-full max-w-4xl bg-white p-3 md:p-4 rounded-2xl shadow-2xl flex flex-col items-center animate-in zoom-in-95"
+                className="relative w-full max-w-4xl max-h-[92dvh] bg-white p-3 md:p-4 rounded-2xl shadow-2xl flex flex-col items-center animate-in zoom-in-95"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
                   onClick={() => setVistaActiva(null)}
                   className="absolute top-5 right-5 bg-white/95 text-[#21242E] w-10 h-10 text-2xl rounded-full flex items-center justify-center font-bold hover:bg-neutral-100 z-10 shadow-md transition-colors"
+                  aria-label="Cerrar vista"
                 >
                   &times;
                 </button>
@@ -744,12 +804,13 @@ export default function ReservaExpressPage() {
               onClick={() => setPlanoUrlActivo(null)}
             >
               <div
-                className="relative w-full max-w-3xl bg-white p-3 md:p-5 rounded-2xl shadow-2xl flex flex-col items-center animate-in zoom-in-95"
+                className="relative w-full max-w-3xl max-h-[92dvh] bg-white p-3 md:p-5 rounded-2xl shadow-2xl flex flex-col items-center animate-in zoom-in-95"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
                   onClick={() => setPlanoUrlActivo(null)}
                   className="absolute top-5 right-5 bg-white/95 text-[#21242E] w-10 h-10 text-2xl rounded-full flex items-center justify-center font-bold hover:bg-neutral-100 z-10 shadow-md transition-colors"
+                  aria-label="Cerrar plano"
                 >
                   &times;
                 </button>
@@ -757,7 +818,7 @@ export default function ReservaExpressPage() {
                   <img
                     src={planoUrlActivo}
                     alt="Plano de Distribución"
-                    className="w-full max-h-[75vh] object-contain mix-blend-multiply drop-shadow-md"
+                    className="w-full max-h-[72vh] object-contain mix-blend-multiply drop-shadow-md"
                   />
                 </div>
                 <div className="mt-4 text-center pb-2 w-full">
@@ -794,6 +855,7 @@ export default function ReservaExpressPage() {
                   <button
                     onClick={() => setUnidadSeleccionada(null)}
                     className="bg-white/15 text-white w-10 h-10 text-2xl rounded-full flex items-center justify-center font-bold hover:bg-white/25 transition-colors"
+                    aria-label="Cerrar unidad"
                   >
                     &times;
                   </button>
@@ -917,6 +979,7 @@ export default function ReservaExpressPage() {
                   <input
                     required
                     type="text"
+                    autoComplete="name"
                     value={formData.nombres}
                     onChange={e => setFormData({ ...formData, nombres: e.target.value })}
                     className="w-full bg-[#F9F7F5] border border-neutral-300 rounded-xl p-4 text-base font-medium text-[#21242E] focus:outline-none focus:border-[#964B36] transition-colors"
@@ -942,8 +1005,9 @@ export default function ReservaExpressPage() {
                     <input
                       required
                       type="tel"
+                      autoComplete="tel"
                       value={formData.telefono}
-                      onChange={e => setFormData({ ...formData, telefono: e.target.value })}
+                      onChange={e => setFormData({ ...formData, telefono: e.target.value.replace(/\D/g, '').slice(0, 15) })}
                       className="w-full bg-[#F9F7F5] border border-neutral-300 rounded-xl p-4 text-base font-medium text-[#21242E] focus:outline-none focus:border-[#964B36] transition-colors"
                     />
                   </div>
