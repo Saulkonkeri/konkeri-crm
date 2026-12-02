@@ -109,6 +109,17 @@ const ViewIcon = () => (
   </svg>
 );
 
+const HeartIcon = ({ filled = false, className = 'w-5 h-5' }: { filled?: boolean; className?: string }) => (
+  <svg className={className} fill={filled ? 'currentColor' : 'none'} viewBox="0 0 24 24" stroke="currentColor">
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={filled ? '1.5' : '1.8'}
+      d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
+    />
+  </svg>
+);
+
 const EyeMiniIcon = () => (
   <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -149,8 +160,31 @@ export default function ReservaExpressPage() {
   const [vistaActiva, setVistaActiva] = useState<string | null>(null);
   const [planoUrlActivo, setPlanoUrlActivo] = useState<string | null>(null);
 
+  // FAVORITOS EN SESIÓN (Persistidos por correo en localStorage)
+  const [favoritos, setFavoritos] = useState<string[]>([]);
+  const [mostrarFavoritos, setMostrarFavoritos] = useState(false);
+
   const [formData, setFormData] = useState({ nombres: '', cedula: '', email: '', telefono: '' });
   const [cargandoReserva, setCargandoReserva] = useState(false);
+
+  const getFavoritosStorageKey = (correo?: string) => {
+    const limpio = (correo || formData.email || emailAcceso || 'invitado').trim().toLowerCase();
+    return `arienzo_favoritos_${limpio}`;
+  };
+
+  const cargarFavoritosGuardados = (correo: string) => {
+    try {
+      const raw = localStorage.getItem(getFavoritosStorageKey(correo));
+      if (!raw) {
+        setFavoritos([]);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) setFavoritos(parsed.map(String));
+    } catch {
+      setFavoritos([]);
+    }
+  };
 
   const registrarAccionInicial = async (sid: string, accion: string, detalleAdicional?: string) => {
     try {
@@ -178,11 +212,12 @@ export default function ReservaExpressPage() {
       if (e.key !== 'Escape') return;
       if (planoUrlActivo) setPlanoUrlActivo(null);
       else if (vistaActiva) setVistaActiva(null);
+      else if (mostrarFavoritos) setMostrarFavoritos(false);
       else if (unidadSeleccionada) setUnidadSeleccionada(null);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [planoUrlActivo, vistaActiva, unidadSeleccionada]);
+  }, [planoUrlActivo, vistaActiva, mostrarFavoritos, unidadSeleccionada]);
 
   const registrarAccion = async (accion: string, idUnidad?: string, detalleAdicional?: string) => {
     const correoActivo = formData.email || emailAcceso || null;
@@ -199,6 +234,28 @@ export default function ReservaExpressPage() {
     } catch (error) {
       console.error('Error de conexión:', error);
     }
+  };
+
+  const toggleFavorito = (unidad: any) => {
+    if (!unidad) return;
+    const idStr = String(unidad.id);
+    const yaExiste = favoritos.includes(idStr);
+    const nuevaLista = yaExiste
+      ? favoritos.filter(id => id !== idStr)
+      : [...favoritos, idStr];
+
+    setFavoritos(nuevaLista);
+    try {
+      localStorage.setItem(getFavoritosStorageKey(), JSON.stringify(nuevaLista));
+    } catch {}
+
+    registrarAccion(
+      yaExiste ? 'QUITO_FAVORITO' : 'MARCO_FAVORITO',
+      idStr,
+      yaExiste
+        ? `Quitó Dpto. ${idStr} de sus favoritos`
+        : `Guardó Dpto. ${idStr} (${unidad.tipo} · $${unidad.precio?.toLocaleString('en-US')}) como favorito`
+    );
   };
 
   const calcularM2Lanzamiento = useMemo(() => {
@@ -231,6 +288,7 @@ export default function ReservaExpressPage() {
           return {
             ...item,
             id: idUnidad,
+            piso: item.piso || fallbackData?.piso || Number(idUnidad[0]) || 0,
             tipo: traducirTipologia(item.tipologia || item.tipo || fallbackData?.tipo || ''),
             estado: item.estado ? String(item.estado).toUpperCase().trim() : 'DISPONIBLE',
             precio: Number(precioEncontrado),
@@ -279,11 +337,28 @@ export default function ReservaExpressPage() {
     return inventario.filter(u => !esReservado(u.estado) && coincideFiltro(u.tipo, filtroTipo)).length;
   }, [inventario, filtroTipo]);
 
+  const unidadesFavoritas = useMemo(() => {
+    return favoritos
+      .map(id => inventario.find(u => String(u.id) === id))
+      .filter(Boolean);
+  }, [favoritos, inventario]);
+
   const volverAFiltro = () => {
     setUnidadSeleccionada(null);
     setVistaActiva(null);
     setPlanoUrlActivo(null);
+    setMostrarFavoritos(false);
     setPaso('filtro');
+  };
+
+  const abrirDesdeFavoritos = (unidad: any) => {
+    setMostrarFavoritos(false);
+    setFiltroTipo(traducirTipologia(unidad.tipo));
+    setPaso('mapa');
+    if (!esReservado(unidad.estado)) {
+      setUnidadSeleccionada(unidad);
+      registrarAccion('ABRIO_UNIDAD', String(unidad.id), 'Abrió unidad desde su lista de Favoritos');
+    }
   };
 
   const notificarIngresoSilencioso = async (email: string) => {
@@ -322,6 +397,7 @@ export default function ReservaExpressPage() {
       }
 
       setFormData({ ...formData, email: correoLimpio });
+      cargarFavoritosGuardados(correoLimpio);
       setPaso('filtro');
 
       notificarIngresoSilencioso(correoLimpio);
@@ -363,6 +439,7 @@ export default function ReservaExpressPage() {
     setUnidadSeleccionada(null);
     setVistaActiva(null);
     setPlanoUrlActivo(null);
+    setMostrarFavoritos(false);
     setFiltroTipo(tipo);
     setPaso('mapa');
     registrarAccion('USO_FILTRO', undefined, `Buscó tipología: ${tipo}`);
@@ -379,6 +456,22 @@ export default function ReservaExpressPage() {
     window.open(`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(mensaje)}`, '_blank');
   };
 
+  const cotizarFavoritosWhatsApp = () => {
+    const disponibles = unidadesFavoritas.filter(u => !esReservado(u.estado));
+    const lista = (disponibles.length > 0 ? disponibles : unidadesFavoritas)
+      .map(u => `• *Dpto. ${u.id}* (${u.tipo} · ${u.area} m²) — $${u.precio?.toLocaleString('en-US')}`)
+      .join('\n');
+
+    registrarAccion(
+      'CLIC_WHATSAPP_FAVORITOS',
+      disponibles.map(u => u.id).join(','),
+      `Solicitó cotización de ${disponibles.length} unidades favoritas`
+    );
+
+    const mensaje = `Hola, estoy revisando el inventario VIP de Arienzo Living y guardé estas opciones como favoritas:\n\n${lista}\n\n¿Me ayudas con los planes de pago de estas unidades?`;
+    window.open(`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(mensaje)}`, '_blank');
+  };
+
   const enviarNotificacionReservaWhatsApp = () => {
     registrarAccion('CLIC_WHATSAPP_NOTIFICAR_RESERVA', unidadSeleccionada?.id, 'Avisó a asesor por WhatsApp sobre el bloqueo');
     const mensaje = `🚨 *¡NUEVA RESERVA EN LÍNEA (Soft Block)!* 🚨\n\nEl cliente *${formData.nombres}* acaba de realizar una solicitud de bloqueo web:\n\n🏢 *Unidad:* ${unidadSeleccionada?.id} (${unidadSeleccionada?.tipo})\n💵 *Precio:* $${unidadSeleccionada?.precio.toLocaleString('en-US')}\n🆔 *Cédula:* ${formData.cedula}\n📱 *WhatsApp:* ${formData.telefono}\n📧 *Email:* ${formData.email}\n\n¡Comunícate con el cliente y valida el pago de $2,500 para bloquear oficialmente la unidad en el CRM!`;
@@ -386,6 +479,7 @@ export default function ReservaExpressPage() {
   };
 
   const esModoPantallaCompleta = paso === 'mapa';
+  const esUnidadSeleccionadaFavorita = unidadSeleccionada ? favoritos.includes(String(unidadSeleccionada.id)) : false;
 
   return (
     <div
@@ -393,7 +487,7 @@ export default function ReservaExpressPage() {
         esModoPantallaCompleta ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
       } bg-[#F4F1EC] font-sans antialiased relative text-[#21242E] flex flex-col items-center`}
     >
-      {/* HEADER (COMPACTO CON BOTÓN ATRÁS INTEGRADO EN VISTA MAPA) */}
+      {/* HEADER (COMPACTO CON BOTÓN ATRÁS Y ACCESO A FAVORITOS) */}
       {paso !== 'acceso' && (
         <header className="bg-white/95 backdrop-blur-md border-b border-[#E5DED4] w-full px-3 sm:px-6 py-2.5 md:py-3.5 shrink-0 z-40 shadow-sm">
           <div className="max-w-5xl mx-auto grid grid-cols-3 items-center">
@@ -421,11 +515,27 @@ export default function ReservaExpressPage() {
               />
             </div>
 
-            <div className="flex items-center justify-end">
-              {paso === 'mapa' && (
-                <span className="text-[11px] sm:text-xs font-bold text-[#964B36] bg-[#964B36]/10 px-2.5 py-1 rounded-full uppercase tracking-wider">
-                  Paso 2/2
-                </span>
+            <div className="flex items-center justify-end gap-2">
+              {unidadesFavoritas.length > 0 ? (
+                <button
+                  onClick={() => {
+                    setMostrarFavoritos(true);
+                    registrarAccion('ABRIO_FAVORITOS', undefined, `Consultó sus ${unidadesFavoritas.length} unidades favoritas`);
+                  }}
+                  className="inline-flex items-center gap-1.5 bg-[#964B36] hover:bg-[#7d3e2c] text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all"
+                >
+                  <HeartIcon filled className="w-4 h-4 text-[#E8D9AD]" />
+                  <span className="hidden sm:inline">Favoritos</span>
+                  <span className="bg-white/20 px-1.5 py-0.5 rounded-md text-[11px] leading-none">
+                    {unidadesFavoritas.length}
+                  </span>
+                </button>
+              ) : (
+                paso === 'mapa' && (
+                  <span className="text-[11px] sm:text-xs font-bold text-[#964B36] bg-[#964B36]/10 px-2.5 py-1 rounded-full uppercase tracking-wider">
+                    Paso 2/2
+                  </span>
+                )
               )}
             </div>
           </div>
@@ -603,10 +713,17 @@ export default function ReservaExpressPage() {
                       <span className="w-3.5 h-3.5 bg-white border-2 border-[#964B36] rounded-sm" />
                       <span className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wide">Disponible</span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-3.5 h-3.5 bg-white/10 border border-white/20 rounded-sm" />
-                      <span className="text-[11px] sm:text-xs font-medium text-white/60 uppercase tracking-wide">No disp.</span>
-                    </div>
+                    {unidadesFavoritas.length > 0 ? (
+                      <div className="flex items-center gap-1.5">
+                        <HeartIcon filled className="w-3.5 h-3.5 text-[#E8D9AD]" />
+                        <span className="text-[11px] sm:text-xs font-bold text-[#E8D9AD] uppercase tracking-wide">Favorito</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-3.5 h-3.5 bg-white/10 border border-white/20 rounded-sm" />
+                        <span className="text-[11px] sm:text-xs font-medium text-white/60 uppercase tracking-wide">No disp.</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -702,10 +819,13 @@ export default function ReservaExpressPage() {
                             const noCoincide = !coincideFiltro(unidad.tipo, filtroTipo);
                             const reservado = esReservado(unidad.estado);
                             const desactivado = noCoincide || reservado;
+                            const esFavorito = favoritos.includes(String(unidad.id));
 
                             const botonEstilo = desactivado
                               ? 'border border-white/10 bg-white/[0.04] cursor-not-allowed'
-                              : 'bg-white border-2 border-[#964B36] shadow-[0_4px_14px_rgba(0,0,0,0.35)] cursor-pointer hover:bg-[#FFF8F3] hover:border-[#D1C292] active:scale-[0.98] relative z-10';
+                              : esFavorito
+                                ? 'bg-[#FFFBF2] border-2 border-[#D1C292] ring-2 ring-[#D1C292]/50 shadow-[0_6px_18px_rgba(209,194,146,0.3)] cursor-pointer hover:bg-white active:scale-[0.98] relative z-20'
+                                : 'bg-white border-2 border-[#964B36] shadow-[0_4px_14px_rgba(0,0,0,0.35)] cursor-pointer hover:bg-[#FFF8F3] hover:border-[#D1C292] active:scale-[0.98] relative z-10';
 
                             const textoIdEstilo = desactivado ? 'text-white/25' : 'text-[#964B36]';
 
@@ -719,8 +839,18 @@ export default function ReservaExpressPage() {
                                     registrarAccion('ABRIO_UNIDAD', String(unidad.id), 'Revisó detalles de unidad');
                                   }
                                 }}
-                                className={`w-full h-full flex flex-col items-center justify-center px-1 rounded-xl transition-all duration-150 overflow-hidden select-none touch-manipulation ${botonEstilo}`}
+                                className={`relative w-full h-full flex flex-col items-center justify-center px-1 rounded-xl transition-all duration-150 overflow-hidden select-none touch-manipulation ${botonEstilo}`}
                               >
+                                {/* INSIGNIA DE FAVORITO EN LA FACHADA */}
+                                {!desactivado && esFavorito && (
+                                  <span
+                                    className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#964B36] text-[#E8D9AD] flex items-center justify-center shadow-sm"
+                                    title="Guardado en favoritos"
+                                  >
+                                    <HeartIcon filled className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                                  </span>
+                                )}
+
                                 <span className={`text-sm sm:text-base md:text-lg font-extrabold tracking-tight leading-none ${textoIdEstilo}`}>
                                   {unidad.id}
                                 </span>
@@ -730,7 +860,11 @@ export default function ReservaExpressPage() {
                                     <span className="hidden md:block mt-1 text-[11px] font-semibold text-[#21242E] leading-tight truncate max-w-full px-1">
                                       {unidad.area} m² · Ver precio
                                     </span>
-                                    <span className="md:hidden mt-1 w-2 h-2 rounded-full bg-[#964B36]" />
+                                    <span
+                                      className={`md:hidden mt-1 w-2 h-2 rounded-full ${
+                                        esFavorito ? 'bg-[#D1C292]' : 'bg-[#964B36]'
+                                      }`}
+                                    />
                                   </>
                                 )}
                               </button>
@@ -759,6 +893,108 @@ export default function ReservaExpressPage() {
 
               </div>
             </>
+          )}
+
+          {/* MODAL MIS FAVORITOS (COMPARADOR RÁPIDO) */}
+          {mostrarFavoritos && (
+            <div
+              className="fixed inset-0 bg-[#21242E]/80 z-[55] flex items-center justify-center p-4 sm:p-6 backdrop-blur-sm animate-in fade-in"
+              onClick={() => setMostrarFavoritos(false)}
+            >
+              <div
+                className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88dvh] animate-in zoom-in-95"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="bg-[#21242E] p-5 sm:p-6 flex items-center justify-between shrink-0">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.2em] text-[#E8D9AD] uppercase">
+                      <HeartIcon filled className="w-3.5 h-3.5" />
+                      Tu selección
+                    </span>
+                    <h3 className="text-2xl font-bold text-white mt-1 tracking-tight">
+                      Departamentos Favoritos ({unidadesFavoritas.length})
+                    </h3>
+                  </div>
+                  <button
+                    onClick={() => setMostrarFavoritos(false)}
+                    className="bg-white/15 text-white w-10 h-10 text-2xl rounded-full flex items-center justify-center font-bold hover:bg-white/25 transition-colors"
+                    aria-label="Cerrar favoritos"
+                  >
+                    &times;
+                  </button>
+                </div>
+
+                <div className="p-5 sm:p-6 overflow-y-auto space-y-3 flex-1 bg-[#F9F7F5]">
+                  {unidadesFavoritas.length === 0 ? (
+                    <div className="text-center py-10 text-neutral-500">
+                      <p className="text-base font-medium">Aún no has guardado departamentos.</p>
+                      <p className="text-sm mt-1">Toca cualquier unidad disponible y pulsa <strong>Favorito</strong> para compararla aquí.</p>
+                    </div>
+                  ) : (
+                    unidadesFavoritas.map((u) => {
+                      const noDisponible = esReservado(u.estado);
+                      return (
+                        <div
+                          key={u.id}
+                          className="bg-white border border-[#E5DED4] rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-lg font-extrabold text-[#21242E]">
+                                Dpto. {u.id}
+                              </span>
+                              <span className="text-xs font-bold text-[#964B36] bg-[#964B36]/10 px-2 py-0.5 rounded-md">
+                                Piso {u.piso}
+                              </span>
+                              {noDisponible && (
+                                <span className="text-[11px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded-md uppercase">
+                                  No disponible
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-sm text-neutral-600 font-medium mt-1">
+                              {u.tipo} · {u.area} m²
+                            </p>
+                            <p className="text-lg font-extrabold text-[#21242E] mt-1">
+                              &#36;{u.precio?.toLocaleString('en-US') || 0}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {!noDisponible && (
+                              <button
+                                onClick={() => abrirDesdeFavoritos(u)}
+                                className="flex-1 sm:flex-initial bg-[#21242E] hover:bg-[#964B36] text-white text-xs font-bold uppercase tracking-wider px-4 py-2.5 rounded-xl transition-colors"
+                              >
+                                Ver unidad
+                              </button>
+                            )}
+                            <button
+                              onClick={() => toggleFavorito(u)}
+                              className="bg-[#F4F1EC] hover:bg-red-50 text-neutral-500 hover:text-red-700 border border-[#E5DED4] px-3 py-2.5 rounded-xl text-xs font-bold transition-colors"
+                              title="Quitar de favoritos"
+                            >
+                              Quitar
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {unidadesFavoritas.length > 0 && (
+                  <div className="p-4 sm:p-5 bg-white border-t border-[#E5DED4] shrink-0">
+                    <button
+                      onClick={cotizarFavoritosWhatsApp}
+                      className="w-full bg-[#25D366] hover:bg-[#1DA851] text-white font-bold uppercase tracking-[0.14em] text-xs sm:text-sm py-4 rounded-xl transition-all shadow-md flex items-center justify-center gap-2"
+                    >
+                      <ChatIcon /> Cotizar mis favoritos por WhatsApp
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
 
           {/* MODAL DE VISTA FOTOGRÁFICA */}
@@ -834,7 +1070,7 @@ export default function ReservaExpressPage() {
           )}
 
           {/* MODAL UNIDAD SELECCIONADA */}
-          {unidadSeleccionada && paso === 'mapa' && !vistaActiva && !planoUrlActivo && (
+          {unidadSeleccionada && paso === 'mapa' && !vistaActiva && !planoUrlActivo && !mostrarFavoritos && (
             <div
               className="fixed inset-0 bg-[#21242E]/75 z-50 flex items-center justify-center p-4 sm:p-6 backdrop-blur-sm animate-in fade-in"
               onClick={() => setUnidadSeleccionada(null)}
@@ -845,9 +1081,17 @@ export default function ReservaExpressPage() {
               >
                 <div className="bg-[#21242E] p-5 sm:p-6 relative flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-bold tracking-[0.2em] text-[#E8D9AD] uppercase border border-[#E8D9AD]/35 bg-[#E8D9AD]/10 px-2.5 py-1 rounded-md">
-                      Unidad Disponible
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold tracking-[0.2em] text-[#E8D9AD] uppercase border border-[#E8D9AD]/35 bg-[#E8D9AD]/10 px-2.5 py-1 rounded-md">
+                        Unidad Disponible
+                      </span>
+                      {esUnidadSeleccionadaFavorita && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#21242E] bg-[#E8D9AD] px-2 py-1 rounded-md uppercase tracking-wider">
+                          <HeartIcon filled className="w-3 h-3 text-[#964B36]" />
+                          Favorito
+                        </span>
+                      )}
+                    </div>
                     <h3 className="text-3xl font-bold text-white mt-2 tracking-tight">
                       Dpto. {unidadSeleccionada.id}
                     </h3>
@@ -886,7 +1130,8 @@ export default function ReservaExpressPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 pt-1">
+                    {/* 3 ACCIONES RÁPIDAS: PLANO · VISTA · FAVORITO */}
+                    <div className="grid grid-cols-3 gap-2.5 pt-1">
                       <button
                         onClick={() => {
                           setPlanoUrlActivo(obtenerUrlPlano(unidadSeleccionada.area));
@@ -895,7 +1140,7 @@ export default function ReservaExpressPage() {
                         className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 border-[#E5DED4] bg-[#F9F7F5] hover:border-[#964B36] hover:bg-white transition-colors group"
                       >
                         <div className="text-[#964B36]"><PlanIcon /></div>
-                        <span className="text-xs font-bold text-[#21242E] uppercase tracking-wider group-hover:text-[#964B36] transition-colors">
+                        <span className="text-[11px] sm:text-xs font-bold text-[#21242E] uppercase tracking-wide group-hover:text-[#964B36] transition-colors">
                           Ver Plano
                         </span>
                       </button>
@@ -908,8 +1153,24 @@ export default function ReservaExpressPage() {
                         className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 border-[#E5DED4] bg-[#F9F7F5] hover:border-[#964B36] hover:bg-white transition-colors group"
                       >
                         <div className="text-[#964B36]"><ViewIcon /></div>
-                        <span className="text-xs font-bold text-[#21242E] uppercase tracking-wider group-hover:text-[#964B36] transition-colors">
+                        <span className="text-[11px] sm:text-xs font-bold text-[#21242E] uppercase tracking-wide group-hover:text-[#964B36] transition-colors">
                           Ver Vista
+                        </span>
+                      </button>
+
+                      <button
+                        onClick={() => toggleFavorito(unidadSeleccionada)}
+                        className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition-all ${
+                          esUnidadSeleccionadaFavorita
+                            ? 'bg-[#964B36] border-[#964B36] text-white shadow-sm'
+                            : 'border-[#E5DED4] bg-[#F9F7F5] text-[#21242E] hover:border-[#964B36] hover:bg-white'
+                        }`}
+                      >
+                        <div className={esUnidadSeleccionadaFavorita ? 'text-[#E8D9AD]' : 'text-[#964B36]'}>
+                          <HeartIcon filled={esUnidadSeleccionadaFavorita} />
+                        </div>
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide">
+                          {esUnidadSeleccionadaFavorita ? 'Guardado' : 'Favorito'}
                         </span>
                       </button>
                     </div>
