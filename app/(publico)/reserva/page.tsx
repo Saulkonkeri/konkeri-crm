@@ -122,12 +122,11 @@ const ChatIcon = () => (
   </svg>
 );
 
-const OPCIONES_FILTRO = [
-  { valor: '1 Dormitorio', corto: '1 Dorm.' },
-  { valor: '2 Dormitorios', corto: '2 Dorm.' },
-  { valor: '3 Dormitorios', corto: '3 Dorm.' },
-  { valor: 'Todos', corto: 'Ver Todos' },
-];
+const ArrowLeftIcon = () => (
+  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M15 19l-7-7 7-7" />
+  </svg>
+);
 
 export default function ReservaExpressPage() {
   const [paso, setPaso] = useState<'acceso' | 'filtro' | 'mapa' | 'formulario' | 'exito'>('acceso');
@@ -138,7 +137,7 @@ export default function ReservaExpressPage() {
   const [cargandoAcceso, setCargandoAcceso] = useState(false);
   const [errorAcceso, setErrorAcceso] = useState('');
 
-  const [filtroTipo, setFiltroTipo] = useState<string>('Todos');
+  const [filtroTipo, setFiltroTipo] = useState<string | null>(null);
   const [unidadSeleccionada, setUnidadSeleccionada] = useState<any>(null);
 
   const [vistaActiva, setVistaActiva] = useState<string | null>(null);
@@ -235,8 +234,8 @@ export default function ReservaExpressPage() {
   const esReservado = (estado: string) =>
     ['RESERVADO', 'VENDIDO', 'BLOQUEADO', 'SEPARADO'].includes(String(estado || '').toUpperCase().trim());
 
-  const coincideFiltro = (tipoUnidad: string, filtro: string) => {
-    if (filtro === 'Todos') return true;
+  const coincideFiltro = (tipoUnidad: string, filtro: string | null) => {
+    if (!filtro) return false;
     return traducirTipologia(tipoUnidad) === filtro;
   };
 
@@ -317,9 +316,9 @@ export default function ReservaExpressPage() {
     setPaso('exito');
   };
 
-  const seleccionarFiltro = (tipo: string, irAlMapa = true) => {
+  const seleccionarFiltro = (tipo: string) => {
     setFiltroTipo(tipo);
-    if (irAlMapa) setPaso('mapa');
+    setPaso('mapa');
     registrarAccion('USO_FILTRO', undefined, `Buscó tipología: ${tipo}`);
   };
 
@@ -423,18 +422,18 @@ export default function ReservaExpressPage() {
       {paso !== 'acceso' && (
         <main className="w-full max-w-5xl px-3 sm:px-5 mt-5 md:mt-8 pb-14 flex flex-col items-center flex-1">
 
-          {/* PASO 2: SELECCIÓN DE TIPOLOGÍA */}
+          {/* PASO 2: SELECCIÓN DE TIPOLOGÍA (PASO A PASO, SIN "VER TODOS") */}
           {paso === 'filtro' && (
             <div className="w-full max-w-2xl mx-auto text-center space-y-8 animate-in zoom-in-95 duration-500 mt-4 md:mt-10">
               <div>
                 <span className="text-xs md:text-sm font-bold tracking-[0.25em] text-[#964B36] uppercase block mb-2">
-                  Paso 1 · Personaliza tu búsqueda
+                  Paso 1 de 2 · Elige tu formato
                 </span>
                 <h2 className="text-3xl md:text-4xl font-bold text-[#21242E] mb-3 tracking-tight">
-                  Selecciona la tipología
+                  ¿Qué departamento estás buscando?
                 </h2>
                 <p className="text-base md:text-lg text-neutral-600">
-                  Elige el formato que prefieres para iluminar las unidades disponibles en el edificio.
+                  Selecciona el número de dormitorios para mostrarte únicamente las unidades disponibles de esa tipología.
                 </p>
               </div>
 
@@ -459,19 +458,26 @@ export default function ReservaExpressPage() {
                   </button>
                 ))}
               </div>
-
-              <button
-                onClick={() => seleccionarFiltro('Todos')}
-                className="text-sm font-bold text-[#964B36] hover:text-[#21242E] underline underline-offset-4 transition-colors"
-              >
-                O ver todo el edificio completo →
-              </button>
             </div>
           )}
 
           {/* PASO 3: MAQUETA ARQUITECTÓNICA OSCURA */}
           {paso === 'mapa' && (
             <div className="space-y-4 md:space-y-5 animate-in slide-in-from-bottom-6 duration-500 w-full max-w-5xl mx-auto flex flex-col items-center">
+
+              {/* BARRA SUPERIOR CLARA PARA VOLVER ATRÁS */}
+              <div className="w-full flex items-center justify-between gap-3">
+                <button
+                  onClick={() => setPaso('filtro')}
+                  className="inline-flex items-center gap-2 bg-white border-2 border-[#E5DED4] hover:border-[#964B36] text-[#21242E] hover:text-[#964B36] px-4 py-2.5 md:px-5 md:py-3 rounded-xl text-xs md:text-sm font-bold uppercase tracking-wider shadow-sm transition-all"
+                >
+                  <ArrowLeftIcon />
+                  Cambiar tipología
+                </button>
+                <span className="text-xs md:text-sm font-bold text-neutral-500 uppercase tracking-widest">
+                  Paso 2 de 2
+                </span>
+              </div>
 
               {/* CABECERA PANORÁMICA CON RENDER Y CONTADOR */}
               <div className="relative w-full rounded-2xl md:rounded-3xl overflow-hidden shadow-lg border border-[#D1C292]/30 bg-[#21242E]">
@@ -488,7 +494,7 @@ export default function ReservaExpressPage() {
                       Disponibilidad en Tiempo Real
                     </span>
                     <h2 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
-                      {filtroTipo === 'Todos' ? 'Edificio Completo' : filtroTipo}
+                      {filtroTipo}
                     </h2>
                     <p className="text-sm md:text-base text-neutral-200 mt-1">
                       <strong className="text-[#E8D9AD] font-bold">{disponiblesEnFiltro}</strong>{' '}
@@ -510,26 +516,6 @@ export default function ReservaExpressPage() {
                 </div>
               </div>
 
-              {/* PESTAÑAS RÁPIDAS DE TIPOLOGÍA (SIN VOLVER ATRÁS) */}
-              <div className="w-full flex items-center gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden">
-                {OPCIONES_FILTRO.map((op) => {
-                  const activo = filtroTipo === op.valor;
-                  return (
-                    <button
-                      key={op.valor}
-                      onClick={() => seleccionarFiltro(op.valor, false)}
-                      className={`flex-1 min-w-[82px] py-3 px-3 rounded-xl text-xs md:text-sm font-bold uppercase tracking-wider transition-all whitespace-nowrap border ${
-                        activo
-                          ? 'bg-[#964B36] text-white border-[#964B36] shadow-md'
-                          : 'bg-white text-[#21242E] border-[#E5DED4] hover:border-[#964B36]/60'
-                      }`}
-                    >
-                      {op.corto}
-                    </button>
-                  );
-                })}
-              </div>
-
               {/* MAQUETA OSCURA DEL EDIFICIO */}
               <div className="bg-[#21242E] p-3 sm:p-5 md:p-7 rounded-2xl md:rounded-3xl border-2 border-[#D1C292]/35 shadow-2xl relative w-full overflow-hidden">
                 <div className="flex flex-col w-full">
@@ -547,7 +533,7 @@ export default function ReservaExpressPage() {
                     </div>
                   </div>
 
-                  {/* BOTONES DE VISTAS (3 COLUMNAS AMPLIAS EN MÓVIL · ALINEADO A FACHADA EN DESKTOP) */}
+                  {/* BOTONES DE VISTAS */}
                   <div className="flex items-stretch gap-1.5 md:gap-2.5 mb-3 md:mb-4 w-full">
                     <div className="w-9 sm:w-16 md:w-20 shrink-0 flex items-center justify-end pr-1 md:pr-2">
                       <span className="text-[10px] md:text-xs font-bold text-white/55 uppercase tracking-wider text-right">
@@ -874,9 +860,10 @@ export default function ReservaExpressPage() {
               <div className="absolute top-0 left-0 w-full h-1.5 bg-[#964B36]" />
               <button
                 onClick={() => setPaso('mapa')}
-                className="text-xs md:text-sm font-bold text-neutral-500 uppercase tracking-wider mb-6 hover:text-[#964B36] flex items-center gap-1.5 transition-colors"
+                className="inline-flex items-center gap-2 bg-[#F9F7F5] border border-[#E5DED4] hover:border-[#964B36] text-[#21242E] hover:text-[#964B36] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider mb-6 transition-all"
               >
-                ← Volver al edificio
+                <ArrowLeftIcon />
+                Volver al edificio
               </button>
               <h3 className="text-2xl md:text-3xl font-bold text-[#21242E] mb-2 tracking-tight">
                 Registro de Inversión
