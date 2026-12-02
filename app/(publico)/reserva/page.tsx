@@ -124,7 +124,13 @@ const ChatIcon = () => (
 
 const ArrowLeftIcon = () => (
   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M15 19l-7-7 7-7" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M15 19l-7-7 7-7" />
+  </svg>
+);
+
+const ArrowRightIcon = () => (
+  <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M9 5l7 7-7 7" />
   </svg>
 );
 
@@ -339,21 +345,49 @@ export default function ReservaExpressPage() {
     window.open(`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(mensaje)}`, '_blank');
   };
 
-  return (
-    <div className="min-h-[100dvh] bg-[#F4F1EC] font-sans antialiased relative text-[#21242E] flex flex-col items-center">
+  const esModoPantallaCompleta = paso === 'mapa';
 
-      {/* HEADER */}
+  return (
+    <div
+      className={`${
+        esModoPantallaCompleta ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
+      } bg-[#F4F1EC] font-sans antialiased relative text-[#21242E] flex flex-col items-center`}
+    >
+      {/* HEADER (COMPACTO CON BOTÓN ATRÁS INTEGRADO EN VISTA MAPA) */}
       {paso !== 'acceso' && (
-        <header className="bg-white/95 backdrop-blur-md border-b border-[#E5DED4] w-full px-5 py-4 md:py-5 sticky top-0 z-40 flex justify-center shadow-sm">
-          <div
-            className="text-center cursor-pointer flex justify-center items-center hover:opacity-80 transition-opacity duration-300"
-            onClick={() => setPaso('filtro')}
-          >
-            <img
-              src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-terracota.svg"
-              alt="Arienzo Living"
-              className="h-7 md:h-9 w-auto"
-            />
+        <header className="bg-white/95 backdrop-blur-md border-b border-[#E5DED4] w-full px-3 sm:px-6 py-2.5 md:py-3.5 shrink-0 z-40 shadow-sm">
+          <div className="max-w-5xl mx-auto grid grid-cols-3 items-center">
+            <div className="flex items-center justify-start">
+              {paso === 'mapa' && (
+                <button
+                  onClick={() => setPaso('filtro')}
+                  className="inline-flex items-center gap-1.5 bg-[#F4F1EC] border border-[#D8CFC2] hover:border-[#964B36] text-[#21242E] hover:text-[#964B36] px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold tracking-wide transition-all"
+                >
+                  <ArrowLeftIcon />
+                  <span className="sm:hidden">Atrás</span>
+                  <span className="hidden sm:inline">Cambiar tipología</span>
+                </button>
+              )}
+            </div>
+
+            <div
+              className="text-center cursor-pointer flex justify-center items-center hover:opacity-80 transition-opacity"
+              onClick={() => setPaso('filtro')}
+            >
+              <img
+                src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-terracota.svg"
+                alt="Arienzo Living"
+                className="h-6 sm:h-7 md:h-8 w-auto"
+              />
+            </div>
+
+            <div className="flex items-center justify-end">
+              {paso === 'mapa' && (
+                <span className="text-[11px] sm:text-xs font-bold text-[#964B36] bg-[#964B36]/10 px-2.5 py-1 rounded-full uppercase tracking-wider">
+                  Paso 2/2
+                </span>
+              )}
+            </div>
           </div>
         </header>
       )}
@@ -419,171 +453,174 @@ export default function ReservaExpressPage() {
         </div>
       )}
 
+      {/* CONTENIDO PRINCIPAL */}
       {paso !== 'acceso' && (
-        <main className="w-full max-w-5xl px-3 sm:px-5 mt-5 md:mt-8 pb-14 flex flex-col items-center flex-1">
-
-          {/* PASO 2: SELECCIÓN DE TIPOLOGÍA (PASO A PASO, SIN "VER TODOS") */}
+        <main
+          className={
+            esModoPantallaCompleta
+              ? 'flex-1 min-h-0 w-full max-w-5xl px-2.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-col gap-2 sm:gap-3'
+              : 'w-full max-w-4xl px-4 sm:px-6 py-8 md:py-12 flex flex-col items-center justify-center flex-1'
+          }
+        >
+          {/* PASO 2: SELECCIÓN DE TIPOLOGÍA (GRANDE, CLARA Y CON PRESENCIA) */}
           {paso === 'filtro' && (
-            <div className="w-full max-w-2xl mx-auto text-center space-y-8 animate-in zoom-in-95 duration-500 mt-4 md:mt-10">
-              <div>
-                <span className="text-xs md:text-sm font-bold tracking-[0.25em] text-[#964B36] uppercase block mb-2">
+            <div className="w-full max-w-3xl mx-auto text-center space-y-7 md:space-y-10 animate-in zoom-in-95 duration-500">
+              <div className="space-y-3">
+                <span className="inline-block text-xs sm:text-sm font-bold tracking-[0.22em] text-[#964B36] bg-[#964B36]/10 px-4 py-1.5 rounded-full uppercase">
                   Paso 1 de 2 · Elige tu formato
                 </span>
-                <h2 className="text-3xl md:text-4xl font-bold text-[#21242E] mb-3 tracking-tight">
-                  ¿Qué departamento estás buscando?
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#21242E] tracking-tight leading-tight">
+                  ¿Qué departamento buscas?
                 </h2>
-                <p className="text-base md:text-lg text-neutral-600">
-                  Selecciona el número de dormitorios para mostrarte únicamente las unidades disponibles de esa tipología.
+                <p className="text-base sm:text-lg md:text-xl text-neutral-700 max-w-xl mx-auto leading-relaxed">
+                  Selecciona el número de dormitorios para ver las unidades disponibles en el edificio.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 px-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
                 {[
-                  { num: '1', label: 'Dormitorio', valor: '1 Dormitorio', desc: 'Desde 70 m²' },
-                  { num: '2', label: 'Dormitorios', valor: '2 Dormitorios', desc: 'Desde 78 m²' },
-                  { num: '3', label: 'Dormitorios', valor: '3 Dormitorios', desc: 'Desde 152 m²' },
+                  { num: '1', titulo: '1 Dormitorio', labelDesktop: 'Dormitorio', valor: '1 Dormitorio', desc: 'Desde 70 m²' },
+                  { num: '2', titulo: '2 Dormitorios', labelDesktop: 'Dormitorios', valor: '2 Dormitorios', desc: 'Desde 78 m²' },
+                  { num: '3', titulo: '3 Dormitorios', labelDesktop: 'Dormitorios', valor: '3 Dormitorios', desc: 'Desde 152 m²' },
                 ].map((item) => (
                   <button
                     key={item.valor}
                     onClick={() => seleccionarFiltro(item.valor)}
-                    className="bg-white border-2 border-[#E5DED4] p-7 rounded-2xl shadow-sm hover:border-[#964B36] hover:shadow-xl hover:-translate-y-1 transition-all group flex flex-col items-center justify-center gap-3 w-full"
+                    className="bg-white border-2 border-[#DDD4C6] p-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-md hover:border-[#964B36] hover:shadow-xl hover:-translate-y-1 transition-all group flex flex-row sm:flex-col items-center justify-between sm:justify-center gap-4 w-full text-left sm:text-center"
                   >
-                    <span className="w-12 h-12 rounded-full bg-[#21242E] text-[#E8D9AD] text-xl font-bold flex items-center justify-center group-hover:bg-[#964B36] group-hover:text-white transition-colors shadow-sm">
-                      {item.num}
-                    </span>
-                    <h3 className="text-base font-bold text-[#21242E] uppercase tracking-wider group-hover:text-[#964B36] transition-colors">
-                      {item.label}
-                    </h3>
-                    <span className="text-xs font-medium text-neutral-500">{item.desc}</span>
+                    <div className="flex items-center sm:flex-col gap-4 sm:gap-4">
+                      <span className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl sm:rounded-full bg-[#21242E] text-[#E8D9AD] text-2xl sm:text-4xl font-extrabold flex items-center justify-center group-hover:bg-[#964B36] group-hover:text-white transition-colors shadow-md shrink-0">
+                        {item.num}
+                      </span>
+                      <div>
+                        <h3 className="text-xl sm:text-2xl font-extrabold text-[#21242E] tracking-tight group-hover:text-[#964B36] transition-colors">
+                          <span className="sm:hidden">{item.titulo}</span>
+                          <span className="hidden sm:inline">{item.labelDesktop}</span>
+                        </h3>
+                        <p className="text-sm sm:text-base font-semibold text-neutral-600 mt-0.5 sm:mt-1.5">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 text-sm font-bold text-[#964B36] sm:mt-2 shrink-0">
+                      <span className="hidden sm:inline uppercase tracking-wider text-xs">Ver unidades</span>
+                      <span className="w-9 h-9 sm:w-auto sm:h-auto rounded-full bg-[#964B36]/10 sm:bg-transparent flex items-center justify-center group-hover:translate-x-1 transition-transform">
+                        <ArrowRightIcon />
+                      </span>
+                    </div>
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          {/* PASO 3: MAQUETA ARQUITECTÓNICA OSCURA */}
+          {/* PASO 3: MAQUETA EN UNA SOLA PANTALLA (CERO SCROLL EN MÓVIL Y DESKTOP) */}
           {paso === 'mapa' && (
-            <div className="space-y-4 md:space-y-5 animate-in slide-in-from-bottom-6 duration-500 w-full max-w-5xl mx-auto flex flex-col items-center">
-
-              {/* BARRA SUPERIOR CLARA PARA VOLVER ATRÁS */}
-              <div className="w-full flex items-center justify-between gap-3">
-                <button
-                  onClick={() => setPaso('filtro')}
-                  className="inline-flex items-center gap-2 bg-white border-2 border-[#E5DED4] hover:border-[#964B36] text-[#21242E] hover:text-[#964B36] px-4 py-2.5 md:px-5 md:py-3 rounded-xl text-xs md:text-sm font-bold uppercase tracking-wider shadow-sm transition-all"
-                >
-                  <ArrowLeftIcon />
-                  Cambiar tipología
-                </button>
-                <span className="text-xs md:text-sm font-bold text-neutral-500 uppercase tracking-widest">
-                  Paso 2 de 2
-                </span>
-              </div>
-
-              {/* CABECERA PANORÁMICA CON RENDER Y CONTADOR */}
-              <div className="relative w-full rounded-2xl md:rounded-3xl overflow-hidden shadow-lg border border-[#D1C292]/30 bg-[#21242E]">
+            <>
+              {/* FRANJA PANORÁMICA COMPACTA CON RENDER Y CONTADOR */}
+              <div className="relative w-full shrink-0 rounded-2xl overflow-hidden shadow-md border border-[#D1C292]/35 bg-[#21242E]">
                 <img
                   src={RENDER_FRONTAL}
                   alt="Fachada Arienzo Living"
-                  className="absolute inset-0 w-full h-full object-cover opacity-35"
+                  className="absolute inset-0 w-full h-full object-cover opacity-30"
                 />
                 <div className="absolute inset-0 bg-gradient-to-r from-[#21242E]/95 via-[#21242E]/85 to-[#21242E]/70" />
 
-                <div className="relative z-10 p-5 md:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div>
-                    <span className="text-[11px] md:text-xs font-bold tracking-[0.22em] text-[#E8D9AD] uppercase block mb-1">
-                      Disponibilidad en Tiempo Real
-                    </span>
-                    <h2 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
+                <div className="relative z-10 px-4 py-2.5 sm:px-6 sm:py-3.5 flex flex-row items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight leading-tight truncate">
                       {filtroTipo}
                     </h2>
-                    <p className="text-sm md:text-base text-neutral-200 mt-1">
+                    <p className="text-xs sm:text-sm text-neutral-200 mt-0.5 truncate">
                       <strong className="text-[#E8D9AD] font-bold">{disponiblesEnFiltro}</strong>{' '}
-                      {disponiblesEnFiltro === 1 ? 'unidad disponible' : 'unidades disponibles'} · Toca cualquier departamento iluminado para ver precio y plano.
+                      {disponiblesEnFiltro === 1 ? 'disponible' : 'disponibles'} · Toca un depto. blanco
                     </p>
                   </div>
 
-                  {/* LEYENDA CLARA */}
-                  <div className="flex flex-wrap items-center gap-4 bg-black/35 backdrop-blur-md px-4 py-3 rounded-xl border border-white/10 w-fit">
-                    <div className="flex items-center gap-2">
-                      <span className="w-4 h-4 bg-white border-2 border-[#964B36] rounded shadow-sm" />
-                      <span className="text-xs font-bold text-white uppercase tracking-wider">Disponible</span>
+                  {/* LEYENDA COMPACTA */}
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-4 bg-black/35 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 shrink-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3.5 h-3.5 bg-white border-2 border-[#964B36] rounded-sm" />
+                      <span className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wide">Disponible</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-4 h-4 bg-white/10 border border-white/15 rounded" />
-                      <span className="text-xs font-medium text-white/60 uppercase tracking-wider">No disponible</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3.5 h-3.5 bg-white/10 border border-white/20 rounded-sm" />
+                      <span className="text-[11px] sm:text-xs font-medium text-white/60 uppercase tracking-wide">No disp.</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* MAQUETA OSCURA DEL EDIFICIO */}
-              <div className="bg-[#21242E] p-3 sm:p-5 md:p-7 rounded-2xl md:rounded-3xl border-2 border-[#D1C292]/35 shadow-2xl relative w-full overflow-hidden">
-                <div className="flex flex-col w-full">
+              {/* MAQUETA OSCURA DEL EDIFICIO (ADAPTA SU ALTURA AL 100% RESTANTE DE LA PANTALLA) */}
+              <div className="flex-1 min-h-0 bg-[#21242E] p-2.5 sm:p-4 md:p-5 rounded-2xl md:rounded-3xl border-2 border-[#D1C292]/35 shadow-2xl w-full flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
 
-                  {/* ROOFTOP */}
-                  <div className="flex items-stretch gap-1.5 md:gap-2.5 mb-2 w-full">
-                    <div className="w-9 sm:w-16 md:w-20 shrink-0 text-[10px] md:text-xs font-bold text-[#E8D9AD]/70 uppercase tracking-wider flex items-center justify-end pr-1 md:pr-2">
-                      <span className="sm:hidden">Top</span>
-                      <span className="hidden sm:inline">Cima</span>
-                    </div>
-                    <div className="flex-1 bg-[#D1C292]/15 border border-[#D1C292]/45 py-2.5 px-3 rounded-t-xl text-center flex items-center justify-center">
-                      <span className="text-[11px] sm:text-xs md:text-sm font-bold text-[#E8D9AD] uppercase tracking-[0.16em]">
-                        Rooftop · Piscina · Gym · BBQ
-                      </span>
-                    </div>
+                {/* ROOFTOP */}
+                <div className="flex items-stretch gap-1.5 md:gap-2.5 shrink-0">
+                  <div className="w-8 sm:w-16 md:w-20 shrink-0 text-[10px] sm:text-xs font-bold text-[#E8D9AD]/75 uppercase tracking-wider flex items-center justify-end pr-1">
+                    <span className="sm:hidden">Top</span>
+                    <span className="hidden sm:inline">Cima</span>
                   </div>
-
-                  {/* BOTONES DE VISTAS */}
-                  <div className="flex items-stretch gap-1.5 md:gap-2.5 mb-3 md:mb-4 w-full">
-                    <div className="w-9 sm:w-16 md:w-20 shrink-0 flex items-center justify-end pr-1 md:pr-2">
-                      <span className="text-[10px] md:text-xs font-bold text-white/55 uppercase tracking-wider text-right">
-                        Vistas
-                      </span>
-                    </div>
-                    <div className="flex-1 grid grid-cols-3 md:grid-cols-[12fr_18fr_70fr] gap-1.5 md:gap-2">
-                      <button
-                        onClick={() => {
-                          setVistaActiva('urb');
-                          registrarAccion('VIO_VISTA_GENERAL', undefined, 'Vio vista general a la Ciudad');
-                        }}
-                        className="w-full bg-white/10 hover:bg-white/20 rounded-xl py-2.5 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 border border-white/20 transition-colors text-white"
-                      >
-                        <EyeMiniIcon />
-                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-center leading-tight">
-                          Ciudad
-                        </span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setVistaActiva('wyndham');
-                          registrarAccion('VIO_VISTA_GENERAL', undefined, 'Vio vista general al Wyndham');
-                        }}
-                        className="w-full bg-sky-400/15 hover:bg-sky-400/25 rounded-xl py-2.5 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 border border-sky-300/35 transition-colors text-sky-200"
-                      >
-                        <EyeMiniIcon />
-                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-center leading-tight">
-                          Wyndham / Mar
-                        </span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setVistaActiva('panoramica');
-                          registrarAccion('VIO_VISTA_GENERAL', undefined, 'Vio vista Panorámica Frontal');
-                        }}
-                        className="w-full bg-[#964B36]/30 hover:bg-[#964B36]/50 rounded-xl py-2.5 px-2 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 border border-[#D1C292]/50 transition-colors text-[#F9F7F5]"
-                      >
-                        <EyeMiniIcon />
-                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-center leading-tight">
-                          <span className="sm:hidden">Panorámica</span>
-                          <span className="hidden sm:inline">Vista Panorámica Frontal · La Quadra / Mar</span>
-                        </span>
-                      </button>
-                    </div>
+                  <div className="flex-1 bg-[#D1C292]/15 border border-[#D1C292]/45 py-1.5 sm:py-2 px-2 rounded-t-xl text-center flex items-center justify-center">
+                    <span className="text-[11px] sm:text-xs md:text-sm font-bold text-[#E8D9AD] uppercase tracking-[0.14em]">
+                      Rooftop · Piscina · Gym · BBQ
+                    </span>
                   </div>
+                </div>
 
-                  {/* PISOS DEL EDIFICIO */}
+                {/* BOTONES DE VISTAS */}
+                <div className="flex items-stretch gap-1.5 md:gap-2.5 shrink-0">
+                  <div className="w-8 sm:w-16 md:w-20 shrink-0 flex items-center justify-end pr-1">
+                    <span className="text-[10px] sm:text-xs font-bold text-white/60 uppercase tracking-wider">
+                      Vistas
+                    </span>
+                  </div>
+                  <div className="flex-1 grid grid-cols-3 md:grid-cols-[12fr_18fr_70fr] gap-1.5 md:gap-2">
+                    <button
+                      onClick={() => {
+                        setVistaActiva('urb');
+                        registrarAccion('VIO_VISTA_GENERAL', undefined, 'Vio vista general a la Ciudad');
+                      }}
+                      className="w-full bg-white/10 hover:bg-white/20 rounded-xl py-1.5 sm:py-2 px-1.5 flex items-center justify-center gap-1 border border-white/20 transition-colors text-white"
+                    >
+                      <EyeMiniIcon />
+                      <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wide truncate">
+                        Ciudad
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setVistaActiva('wyndham');
+                        registrarAccion('VIO_VISTA_GENERAL', undefined, 'Vio vista general al Wyndham');
+                      }}
+                      className="w-full bg-sky-400/15 hover:bg-sky-400/25 rounded-xl py-1.5 sm:py-2 px-1.5 flex items-center justify-center gap-1 border border-sky-300/35 transition-colors text-sky-200"
+                    >
+                      <EyeMiniIcon />
+                      <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wide truncate">
+                        <span className="sm:hidden">Lateral</span>
+                        <span className="hidden sm:inline">Wyndham / Mar</span>
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setVistaActiva('panoramica');
+                        registrarAccion('VIO_VISTA_GENERAL', undefined, 'Vio vista Panorámica Frontal');
+                      }}
+                      className="w-full bg-[#964B36]/35 hover:bg-[#964B36]/55 rounded-xl py-1.5 sm:py-2 px-1.5 flex items-center justify-center gap-1 border border-[#D1C292]/55 transition-colors text-[#F9F7F5]"
+                    >
+                      <EyeMiniIcon />
+                      <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wide truncate">
+                        <span className="sm:hidden">Panorámica</span>
+                        <span className="hidden sm:inline">Vista Panorámica Frontal · La Quadra / Mar</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* LOS 5 PISOS (SE REPARTEN EL ESPACIO RESTANTE SIN SCROLL) */}
+                <div className="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2">
                   {PISOS_EDIFICIO.map((piso) => {
                     const esPisoDe4Departamentos = piso === 6 || piso === 5 || piso === 2;
                     const gridCols = esPisoDe4Departamentos
@@ -591,13 +628,13 @@ export default function ReservaExpressPage() {
                       : '12fr 18fr 25fr 15fr 30fr';
 
                     return (
-                      <div key={piso} className="flex items-stretch gap-1.5 md:gap-2.5 mb-2 w-full">
-                        <div className="w-9 sm:w-16 md:w-20 shrink-0 flex items-center justify-end pr-1 md:pr-2 text-xs md:text-sm font-bold text-[#E8D9AD] uppercase tracking-wider">
+                      <div key={piso} className="flex-1 min-h-0 flex items-stretch gap-1.5 md:gap-2.5 w-full">
+                        <div className="w-8 sm:w-16 md:w-20 shrink-0 flex items-center justify-end pr-1 text-xs sm:text-sm font-bold text-[#E8D9AD] uppercase tracking-wider">
                           <span className="sm:hidden">P{piso}</span>
                           <span className="hidden sm:inline">Piso {piso}</span>
                         </div>
 
-                        <div className="flex-1 grid gap-1.5 md:gap-2" style={{ gridTemplateColumns: gridCols }}>
+                        <div className="flex-1 grid gap-1.5 md:gap-2 h-full" style={{ gridTemplateColumns: gridCols }}>
                           {LAYOUT_FACHADA[piso].map((idUnidad, colIndex) => {
                             if (!idUnidad) return <div key={`empty-${piso}-${colIndex}`} className="invisible" />;
                             const unidad = obtenerDatosUnidad(idUnidad);
@@ -609,7 +646,7 @@ export default function ReservaExpressPage() {
 
                             const botonEstilo = desactivado
                               ? 'border border-white/10 bg-white/[0.04] cursor-not-allowed'
-                              : 'bg-white border-2 border-[#964B36] shadow-[0_6px_18px_rgba(0,0,0,0.35)] cursor-pointer hover:-translate-y-0.5 hover:bg-[#FFF9F5] hover:border-[#D1C292] relative z-10';
+                              : 'bg-white border-2 border-[#964B36] shadow-[0_4px_14px_rgba(0,0,0,0.35)] cursor-pointer hover:bg-[#FFF8F3] hover:border-[#D1C292] active:scale-[0.98] relative z-10';
 
                             const textoIdEstilo = desactivado ? 'text-white/25' : 'text-[#964B36]';
 
@@ -623,7 +660,7 @@ export default function ReservaExpressPage() {
                                     registrarAccion('ABRIO_UNIDAD', String(unidad.id), 'Revisó detalles de unidad');
                                   }
                                 }}
-                                className={`w-full h-full flex flex-col items-center justify-center px-1 py-2 md:py-2.5 rounded-xl transition-all duration-200 min-h-[56px] md:min-h-[68px] overflow-hidden select-none touch-manipulation ${botonEstilo}`}
+                                className={`w-full h-full flex flex-col items-center justify-center px-1 rounded-xl transition-all duration-150 overflow-hidden select-none touch-manipulation ${botonEstilo}`}
                               >
                                 <span className={`text-sm sm:text-base md:text-lg font-extrabold tracking-tight leading-none ${textoIdEstilo}`}>
                                   {unidad.id}
@@ -632,7 +669,7 @@ export default function ReservaExpressPage() {
                                 {!desactivado && (
                                   <>
                                     <span className="hidden md:block mt-1 text-[11px] font-semibold text-[#21242E] leading-tight truncate max-w-full px-1">
-                                      {unidad.tipo.replace(' Dormitorios', 'D').replace(' Dormitorio', 'D')} · {Math.round(unidad.area)}m²
+                                      {Math.round(unidad.area)} m² · Ver precio
                                     </span>
                                     <span className="md:hidden mt-1 w-2 h-2 rounded-full bg-[#964B36]" />
                                   </>
@@ -644,25 +681,25 @@ export default function ReservaExpressPage() {
                       </div>
                     );
                   })}
-
-                  {/* PLANTA BAJA */}
-                  <div className="flex items-stretch gap-1.5 md:gap-2.5 mt-1 w-full">
-                    <div className="w-9 sm:w-16 md:w-20 shrink-0 text-[10px] md:text-xs font-bold text-white/55 uppercase tracking-wider flex items-center justify-end pr-1 md:pr-2">
-                      PB
-                    </div>
-                    <div className="flex-1 bg-black/40 py-3 px-3 rounded-b-xl text-center flex flex-col justify-center border border-white/15">
-                      <span className="text-xs sm:text-sm font-bold text-[#E8D9AD] uppercase tracking-[0.16em]">
-                        Planta Baja · Ingreso Principal
-                      </span>
-                      <span className="text-[11px] sm:text-xs mt-0.5 text-white/65">
-                        Lobby · Locales Comerciales · Parqueos Subterráneos
-                      </span>
-                    </div>
-                  </div>
-
                 </div>
+
+                {/* PLANTA BAJA */}
+                <div className="flex items-stretch gap-1.5 md:gap-2.5 shrink-0">
+                  <div className="w-8 sm:w-16 md:w-20 shrink-0 text-[10px] sm:text-xs font-bold text-white/60 uppercase tracking-wider flex items-center justify-end pr-1">
+                    PB
+                  </div>
+                  <div className="flex-1 bg-black/45 py-2 sm:py-2.5 px-2 rounded-b-xl text-center flex flex-col justify-center border border-white/15">
+                    <span className="text-[11px] sm:text-xs md:text-sm font-bold text-[#E8D9AD] uppercase tracking-[0.14em]">
+                      Planta Baja · Ingreso Principal
+                    </span>
+                    <span className="hidden sm:block text-[11px] mt-0.5 text-white/65">
+                      Lobby · Locales Comerciales · Parqueos Subterráneos
+                    </span>
+                  </div>
+                </div>
+
               </div>
-            </div>
+            </>
           )}
 
           {/* MODAL DE VISTA FOTOGRÁFICA */}
@@ -681,7 +718,7 @@ export default function ReservaExpressPage() {
                 >
                   &times;
                 </button>
-                <div className="w-full rounded-xl overflow-hidden bg-[#F9F7F5] flex items-center justify-center min-h-[280px]">
+                <div className="w-full rounded-xl overflow-hidden bg-[#F9F7F5] flex items-center justify-center min-h-[260px]">
                   <img
                     src={FOTOS_VISTAS[vistaActiva]?.url}
                     alt={FOTOS_VISTAS[vistaActiva]?.titulo}
@@ -716,7 +753,7 @@ export default function ReservaExpressPage() {
                 >
                   &times;
                 </button>
-                <div className="w-full rounded-xl overflow-hidden bg-[#F9F7F5] flex items-center justify-center min-h-[360px]">
+                <div className="w-full rounded-xl overflow-hidden bg-[#F9F7F5] flex items-center justify-center min-h-[340px]">
                   <img
                     src={planoUrlActivo}
                     alt="Plano de Distribución"
@@ -735,17 +772,17 @@ export default function ReservaExpressPage() {
             </div>
           )}
 
-          {/* MODAL UNIDAD SELECCIONADA (ALTA LEGIBILIDAD) */}
+          {/* MODAL UNIDAD SELECCIONADA */}
           {unidadSeleccionada && paso === 'mapa' && !vistaActiva && !planoUrlActivo && (
             <div
               className="fixed inset-0 bg-[#21242E]/75 z-50 flex items-center justify-center p-4 sm:p-6 backdrop-blur-sm animate-in fade-in"
               onClick={() => setUnidadSeleccionada(null)}
             >
               <div
-                className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform transition-transform animate-in zoom-in-95 mx-auto"
+                className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform transition-transform animate-in zoom-in-95 mx-auto max-h-[92dvh] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="bg-[#21242E] p-6 relative flex items-center justify-between">
+                <div className="bg-[#21242E] p-5 sm:p-6 relative flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold tracking-[0.2em] text-[#E8D9AD] uppercase border border-[#E8D9AD]/35 bg-[#E8D9AD]/10 px-2.5 py-1 rounded-md">
                       Unidad Disponible
@@ -762,8 +799,8 @@ export default function ReservaExpressPage() {
                   </button>
                 </div>
 
-                <div className="p-6">
-                  <div className="space-y-4 mb-6">
+                <div className="p-5 sm:p-6">
+                  <div className="space-y-3.5 mb-5">
                     <div className="flex justify-between items-center pb-3 border-b border-neutral-100">
                       <span className="text-xs md:text-sm font-bold text-neutral-500 uppercase tracking-wider">Tipología</span>
                       <span className="font-bold text-[#21242E] text-base md:text-lg">{unidadSeleccionada.tipo}</span>
@@ -793,7 +830,7 @@ export default function ReservaExpressPage() {
                           setPlanoUrlActivo(obtenerUrlPlano(unidadSeleccionada.area));
                           registrarAccion('VIO_PLANO_INTERNO', String(unidadSeleccionada.id), 'Abrió imagen del plano');
                         }}
-                        className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-xl border-2 border-[#E5DED4] bg-[#F9F7F5] hover:border-[#964B36] hover:bg-white transition-colors group"
+                        className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 border-[#E5DED4] bg-[#F9F7F5] hover:border-[#964B36] hover:bg-white transition-colors group"
                       >
                         <div className="text-[#964B36]"><PlanIcon /></div>
                         <span className="text-xs font-bold text-[#21242E] uppercase tracking-wider group-hover:text-[#964B36] transition-colors">
@@ -806,7 +843,7 @@ export default function ReservaExpressPage() {
                           setVistaActiva(obtenerKeyVista(unidadSeleccionada));
                           registrarAccion('VIO_IMAGEN_VISTA', String(unidadSeleccionada.id), `Vio vista: ${unidadSeleccionada.vista}`);
                         }}
-                        className="flex flex-col items-center justify-center gap-2 p-3.5 rounded-xl border-2 border-[#E5DED4] bg-[#F9F7F5] hover:border-[#964B36] hover:bg-white transition-colors group"
+                        className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 border-[#E5DED4] bg-[#F9F7F5] hover:border-[#964B36] hover:bg-white transition-colors group"
                       >
                         <div className="text-[#964B36]"><ViewIcon /></div>
                         <span className="text-xs font-bold text-[#21242E] uppercase tracking-wider group-hover:text-[#964B36] transition-colors">
@@ -816,9 +853,9 @@ export default function ReservaExpressPage() {
                     </div>
                   </div>
 
-                  <div className="bg-[#F9F7F5] p-5 rounded-2xl border border-[#D1C292]/60 mb-6 flex justify-between items-center gap-3">
+                  <div className="bg-[#F9F7F5] p-4 sm:p-5 rounded-2xl border border-[#D1C292]/60 mb-5 flex justify-between items-center gap-3">
                     <div>
-                      <span className="text-xs font-bold text-neutral-600 uppercase tracking-wider block mb-1">
+                      <span className="text-xs font-bold text-neutral-600 uppercase tracking-wider block mb-0.5">
                         Inversión Total
                       </span>
                       <span className="text-xs text-[#964B36] font-semibold">
@@ -832,7 +869,7 @@ export default function ReservaExpressPage() {
                     </span>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <button
                       onClick={() => {
                         setPaso('formulario');
@@ -856,7 +893,7 @@ export default function ReservaExpressPage() {
 
           {/* PASO 4: FORMULARIO DE RESERVA */}
           {paso === 'formulario' && (
-            <div className="max-w-md w-full mx-auto bg-white p-7 md:p-9 rounded-3xl border border-[#E5DED4] shadow-xl animate-in slide-in-from-right-8 mt-4 md:mt-8 relative overflow-hidden">
+            <div className="max-w-md w-full mx-auto bg-white p-7 md:p-9 rounded-3xl border border-[#E5DED4] shadow-xl animate-in slide-in-from-right-8 relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1.5 bg-[#964B36]" />
               <button
                 onClick={() => setPaso('mapa')}
@@ -938,7 +975,7 @@ export default function ReservaExpressPage() {
 
           {/* PASO 5: ÉXITO */}
           {paso === 'exito' && (
-            <div className="max-w-md w-full mx-auto bg-white p-8 md:p-11 rounded-3xl border border-[#E5DED4] shadow-2xl text-center animate-in zoom-in-95 duration-500 mb-10 mt-8 relative overflow-hidden">
+            <div className="max-w-md w-full mx-auto bg-white p-8 md:p-11 rounded-3xl border border-[#E5DED4] shadow-2xl text-center animate-in zoom-in-95 duration-500 relative overflow-hidden">
               <div className="absolute top-0 left-0 w-full h-1.5 bg-[#D1C292]" />
               <div className="w-20 h-20 bg-[#D1C292]/15 text-[#964B36] rounded-full flex items-center justify-center mx-auto mb-6">
                 <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
