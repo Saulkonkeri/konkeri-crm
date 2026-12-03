@@ -453,23 +453,28 @@ export default function ArienzoLandingPremium() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/60 z-0"></div>
 
         <div className="relative z-10 text-center px-4 sm:px-6 w-full max-w-5xl mx-auto pt-10 sm:pt-12">
-          <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 mb-5 sm:mb-7">
-            <span className="h-[1px] w-5 sm:w-8 bg-[#F3E6BE]/75"></span>
+          <div className="mb-5 sm:mb-7 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
             <span
-              className="text-[11px] sm:text-xs md:text-sm font-semibold tracking-[0.18em] sm:tracking-[0.22em] text-[#F3E6BE] uppercase [text-shadow:0_2px_12px_rgba(0,0,0,0.9)]"
+              className="text-xs sm:text-sm md:text-[15px] font-bold tracking-[0.2em] sm:tracking-[0.24em] text-[#F3E6BE] uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.95),0_1px_4px_rgba(0,0,0,0.98)]"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
-              PREVENTA EXCLUSIVA · BARBASQUILLO, MANTA
+              PREVENTA EXCLUSIVA
             </span>
-            <span className="h-[1px] w-5 sm:w-8 bg-[#F3E6BE]/75"></span>
+            <span className="text-[#F3E6BE] font-bold [text-shadow:0_2px_12px_rgba(0,0,0,0.95)]">·</span>
+            <span
+              className="text-xs sm:text-sm md:text-[15px] font-semibold tracking-[0.18em] sm:tracking-[0.22em] text-white uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.95),0_1px_4px_rgba(0,0,0,0.98)]"
+              style={{ fontFamily: "'Outfit', sans-serif" }}
+            >
+              BARBASQUILLO, MANTA
+            </span>
           </div>
           
           <h1
-            className="text-[2.05rem] sm:text-5xl md:text-[3.5rem] lg:text-[3.85rem] font-semibold text-white leading-[1.12] mb-6 sm:mb-7 tracking-[-0.02em] [text-shadow:0_4px_24px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.95)] max-w-4xl mx-auto"
+            className="text-[2.1rem] sm:text-5xl md:text-[3.55rem] lg:text-[3.9rem] font-semibold text-white leading-[1.1] mb-6 sm:mb-7 tracking-[-0.02em] [text-shadow:0_4px_24px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.95)] max-w-4xl mx-auto"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
-            Todo empieza con <br />
-            <span className="font-semibold text-[#F3E6BE]">una buena ubicación.</span>
+            Exclusividad, lujo <br />
+            <span className="font-semibold text-[#F3E6BE]">y ubicación.</span>
           </h1>
           
           <div className="mb-8 sm:mb-10 md:mb-12 flex flex-col items-center">
