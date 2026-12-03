@@ -453,14 +453,14 @@ export default function ArienzoLandingPremium() {
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/60 z-0"></div>
 
         <div className="relative z-10 text-center px-4 sm:px-6 w-full max-w-5xl mx-auto pt-10 sm:pt-12">
-          <div className="mb-5 sm:mb-7 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <div className="mb-5 sm:mb-7 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
             <span
-              className="text-xs sm:text-sm md:text-[15px] font-bold tracking-[0.2em] sm:tracking-[0.24em] text-[#F3E6BE] uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.95),0_1px_4px_rgba(0,0,0,0.98)]"
+              className="text-sm sm:text-base md:text-[17px] font-bold tracking-[0.2em] sm:tracking-[0.24em] text-[#F3E6BE] uppercase [text-shadow:0_2px_16px_rgba(0,0,0,0.98),0_1px_4px_rgba(0,0,0,1)]"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
-              PREVENTA EXCLUSIVA
+              PREVENTA
             </span>
-            <span className="text-[#F3E6BE] font-bold [text-shadow:0_2px_12px_rgba(0,0,0,0.95)]">·</span>
+            <span className="text-[#F3E6BE] font-bold text-sm sm:text-base [text-shadow:0_2px_12px_rgba(0,0,0,0.95)]">·</span>
             <span
               className="text-xs sm:text-sm md:text-[15px] font-semibold tracking-[0.18em] sm:tracking-[0.22em] text-white uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.95),0_1px_4px_rgba(0,0,0,0.98)]"
               style={{ fontFamily: "'Outfit', sans-serif" }}
@@ -1385,7 +1385,7 @@ export default function ArienzoLandingPremium() {
         <span className="text-xs font-semibold uppercase tracking-[0.12em]">WhatsApp</span>
       </a>
 
-      {/* FOOTER DETALLADO (SIN LOGO DE ARIENZO, REDES SOLO CON ÍCONOS Y CIERRE DORADO ARENA SUAVE) */}
+      {/* FOOTER DETALLADO (SIN LOGO DE ARIENZO, REDES SOLO CON ÍCONOS Y CIERRE OSCURO SEPARADO POR FILO DORADO) */}
       <footer className="bg-[#21242E] text-neutral-200 border-t-2 border-[#D1C292]/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-14 md:py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10">
           
@@ -1482,7 +1482,7 @@ export default function ArienzoLandingPremium() {
 
         </div>
 
-        <div className="bg-[#D8C89E] text-[#21242E] py-4 px-6 text-center text-xs md:text-sm font-semibold tracking-wide">
+        <div className="bg-[#1B1E26] border-t border-[#D1C292]/45 text-[#E8D9AD] py-4 px-6 text-center text-xs md:text-sm font-medium tracking-wide">
           © {new Date().getFullYear()} Arienzo Living. Todos los derechos reservados.
         </div>
       </footer>
