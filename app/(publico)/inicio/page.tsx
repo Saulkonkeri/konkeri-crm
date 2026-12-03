@@ -43,6 +43,7 @@ export default function ArienzoLandingPremium() {
   const [aceptaDatos, setAceptaDatos] = useState(false);
   const [brochureDescargado, setBrochureDescargado] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [mostrarWhatsappInferior, setMostrarWhatsappInferior] = useState(false);
 
   const carruselRef = useRef<HTMLDivElement>(null);
   const [modeloActivo, setModeloActivo] = useState(modelosArienzo[0]);
@@ -116,6 +117,8 @@ export default function ArienzoLandingPremium() {
         const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
         if (maxScroll > 0) {
           const scrolledPercentage = (y / maxScroll) * 100;
+          setMostrarWhatsappInferior(scrolledPercentage >= 50);
+
           if (scrolledPercentage >= 50 && !sessionStorage.getItem('scroll_50')) {
             if ((window as any).fbq) (window as any).fbq('trackCustom', 'SCROLL_50');
             sessionStorage.setItem('scroll_50', 'true');
@@ -959,7 +962,7 @@ export default function ArienzoLandingPremium() {
         </div>
       </section>
 
-      {/* 7. RESPALDO INSTITUCIONAL */}
+      {/* 7. RESPALDO INSTITUCIONAL (PÁRRAFOS NIVELADOS EN EXTENSIÓN) */}
       <section className="py-20 md:py-28 px-6 bg-[#2A2F3B] text-white">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16 md:mb-20">
@@ -972,7 +975,7 @@ export default function ArienzoLandingPremium() {
               <span className="text-xs md:text-sm font-semibold tracking-[0.2em] uppercase text-[#F3E6BE] block mb-3">Diseño Arquitectónico</span>
               <h4 className="text-2xl md:text-[26px] font-semibold text-white mb-5" style={{ fontFamily: "'Outfit', sans-serif" }}>DIEZ + MULLER</h4>
               <p className="text-[16px] md:text-[17px] text-neutral-100 font-normal leading-[1.7]">
-                Estudio quiteño reconocido, considerado entre los más destacados del Ecuador por su trayectoria y la calidad de sus proyectos. Con una amplia experiencia en proyectos residenciales y corporativos, son los autores de Serene en Marina Blue, un proyecto que refleja su arquitectura contemporánea y atención al detalle.
+                Reconocido estudio quiteño de arquitectura contemporánea y autores de Serene en Marina Blue. Aportan diseño funcional, estética depurada y alto valor residencial en cada espacio.
               </p>
             </div>
             <div className="md:px-8 text-center group border-t border-white/20 md:border-t-0 pt-8 md:pt-0">
@@ -986,19 +989,19 @@ export default function ArienzoLandingPremium() {
               <span className="text-xs md:text-sm font-semibold tracking-[0.2em] uppercase text-[#F3E6BE] block mb-3">Desarrollo y Ventas</span>
               <h4 className="text-2xl md:text-[26px] font-semibold text-white mb-5" style={{ fontFamily: "'Outfit', sans-serif" }}>KONKERI</h4>
               <p className="text-[16px] md:text-[17px] text-neutral-100 font-normal leading-[1.7]">
-                Promotora inmobiliaria con base en Manta que concibe, estructura y desarrolla proyectos bajo una visión integral. Nuestra experiencia en el sector y enfoque en innovación tecnológica nos permite entregar desarrollos sólidos, bien planificados y alineados con las verdaderas necesidades del mercado.
+                Promotora inmobiliaria en Manta enfocada en estructuración integral y tecnología aplicada al sector. Desarrolla proyectos sólidos y bien planificados, alineados con la plusvalía y demanda real del mercado.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 8. CERRADA FINAL + FORMULARIO VIDRIO ESMERILADO SOBRE FONDO B/N CON TOQUE DORADO ABAJO */}
-      <section className="relative py-20 md:py-28 px-6 overflow-hidden border-b-2 border-[#D1C292] bg-[#F7F3EE]">
+      {/* 8. CERRADA FINAL + FORMULARIO VIDRIO ESMERILADO SOBRE FONDO B/N CLARO CON TOQUE DORADO SUAVE ABAJO */}
+      <section className="relative py-20 md:py-28 px-6 overflow-hidden border-b-2 border-[#D1C292] bg-[#FAF7F2]">
         <img
           src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/familia-en-sala-banco-imagenes-ia.jpg"
           alt="Arienzo Barbasquillo"
-          className="absolute inset-0 w-full h-full object-cover grayscale opacity-60 z-0"
+          className="absolute inset-0 w-full h-full object-cover grayscale opacity-35 z-0"
           loading="lazy"
           decoding="async"
         />
@@ -1006,12 +1009,15 @@ export default function ArienzoLandingPremium() {
           className="absolute inset-0 z-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(249,247,245,0.52) 0%, rgba(244,239,233,0.45) 55%, rgba(214,191,134,0.62) 100%)',
+              'linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(250,247,242,0.48) 62%, rgba(209,194,146,0.22) 100%)',
           }}
         ></div>
 
         <div className="max-w-3xl mx-auto relative z-10">
-          <div className="bg-[#F9F7F5]/65 backdrop-blur-xl border border-[#D1C292]/85 ring-1 ring-[#E8D9AD]/50 rounded-3xl p-7 sm:p-11 shadow-[0_24px_60px_rgba(33,36,46,0.18)]">
+          <div
+            className="bg-white/30 border border-[#D1C292]/85 ring-1 ring-[#E8D9AD]/45 rounded-3xl p-7 sm:p-11 shadow-[0_24px_60px_rgba(33,36,46,0.14)]"
+            style={{ backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}
+          >
             <div className="text-center mb-8">
               <span className="text-xs md:text-sm font-semibold tracking-[0.22em] text-[#964B36] uppercase block mb-2.5">
                 Colección Limitada · Barbasquillo, Manta
@@ -1037,7 +1043,8 @@ export default function ArienzoLandingPremium() {
                     autoComplete="name"
                     value={formInferior.nombres}
                     onChange={e => setFormInferior({...formInferior, nombres: e.target.value.replace(/[0-9!@#\$%^&*()_+=\[\]{};':"\\|,.<>/?]/g, '')})}
-                    className="w-full bg-white/75 backdrop-blur-md border border-[#D1C292]/75 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white/95 transition-colors"
+                    className="w-full bg-white/55 border border-[#D1C292]/80 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] focus:bg-white/85 transition-colors"
+                    style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
                   />
                   <input
                     required
@@ -1046,7 +1053,8 @@ export default function ArienzoLandingPremium() {
                     autoComplete="tel"
                     value={formInferior.telefono}
                     onChange={e => setFormInferior({...formInferior, telefono: e.target.value.replace(/\D/g, '').slice(0, 15)})}
-                    className="w-full bg-white/75 backdrop-blur-md border border-[#D1C292]/75 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white/95 transition-colors"
+                    className="w-full bg-white/55 border border-[#D1C292]/80 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] focus:bg-white/85 transition-colors"
+                    style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
                   />
                 </div>
 
@@ -1058,13 +1066,15 @@ export default function ArienzoLandingPremium() {
                     autoComplete="email"
                     value={formInferior.email}
                     onChange={e => setFormInferior({...formInferior, email: e.target.value})}
-                    className="w-full bg-white/75 backdrop-blur-md border border-[#D1C292]/75 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white/95 transition-colors"
+                    className="w-full bg-white/55 border border-[#D1C292]/80 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] focus:bg-white/85 transition-colors"
+                    style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
                   />
                   <select
                     required
                     value={formInferior.ciudad}
                     onChange={e => setFormInferior({...formInferior, ciudad: e.target.value})}
-                    className="w-full bg-white/75 backdrop-blur-md border border-[#D1C292]/75 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-800 focus:outline-none focus:border-[#964B36] focus:bg-white/95 transition-colors cursor-pointer"
+                    className="w-full bg-white/55 border border-[#D1C292]/80 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-800 focus:outline-none focus:border-[#964B36] focus:bg-white/85 transition-colors cursor-pointer"
+                    style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
                   >
                     <option value="" disabled>Selecciona tu ciudad de residencia</option>
                     <option value="Manta">Manta</option>
@@ -1116,25 +1126,6 @@ export default function ArienzoLandingPremium() {
                 </button>
               </div>
             )}
-          </div>
-
-          <div className="text-center">
-            <a
-              href={`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent('Hola, estoy viendo la página de Arienzo Living y me gustaría conversar con un asesor.')}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEventRadar('CLIC_WHATSAPP', 'Hizo clic en Asesor Activo (WhatsApp) al final de la landing')}
-              className="mt-8 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-white/85 backdrop-blur-md border border-[#D1C292]/80 hover:border-[#25D366]/70 shadow-sm hover:shadow-md transition-all duration-300 group"
-            >
-              <span className="relative flex h-3 w-3 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-[#25D366]"></span>
-              </span>
-              <span className="text-xs md:text-[13px] font-semibold uppercase tracking-[0.14em] text-neutral-800 group-hover:text-[#128C7E] transition-colors">
-                Asesor activo ahora · Escribir por WhatsApp
-              </span>
-              <span className="text-neutral-500 group-hover:text-[#128C7E] group-hover:translate-x-0.5 transition-all text-sm">→</span>
-            </a>
           </div>
         </div>
       </section>
@@ -1367,6 +1358,25 @@ export default function ArienzoLandingPremium() {
           </div>
         </div>
       )}
+
+      {/* BOTÓN WHATSAPP FLOTANTE SOLO EN ZONA INFERIOR (APARECE BAJANDO DE LA MITAD, SE OCULTA AL SUBIR) */}
+      <a
+        href={`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent('Hola, estoy viendo la página de Arienzo Living y me gustaría conversar con un asesor.')}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => trackEventRadar('CLIC_WHATSAPP_FLOTANTE', 'Hizo clic en WhatsApp flotante en la zona inferior')}
+        aria-label="Escribir por WhatsApp"
+        className={`fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 bg-[#25D366] hover:bg-[#1DA851] text-white px-4 py-3 rounded-full shadow-[0_10px_28px_rgba(0,0,0,0.28)] border border-white/40 transition-all duration-300 ${
+          mostrarWhatsappInferior
+            ? 'opacity-100 translate-y-0 pointer-events-auto'
+            : 'opacity-0 translate-y-4 pointer-events-none'
+        }`}
+      >
+        <svg className="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>
+        </svg>
+        <span className="text-xs font-semibold uppercase tracking-[0.12em]">WhatsApp</span>
+      </a>
 
       {/* FOOTER DETALLADO (SIN LOGO DE ARIENZO, REDES SOLO CON ÍCONOS) */}
       <footer className="bg-[#21242E] text-neutral-200 border-t-2 border-[#D1C292]/50">
