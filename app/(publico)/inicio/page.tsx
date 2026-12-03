@@ -993,19 +993,25 @@ export default function ArienzoLandingPremium() {
         </div>
       </section>
 
-      {/* 8. CERRADA FINAL + FORMULARIO VIDRIO ESMERILADO SOBRE FONDO B/N CLARO */}
+      {/* 8. CERRADA FINAL + FORMULARIO VIDRIO ESMERILADO SOBRE FONDO B/N CON TOQUE DORADO ABAJO */}
       <section className="relative py-20 md:py-28 px-6 overflow-hidden border-b-2 border-[#D1C292] bg-[#F7F3EE]">
         <img
           src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/familia-en-sala-banco-imagenes-ia.jpg"
           alt="Arienzo Barbasquillo"
-          className="absolute inset-0 w-full h-full object-cover grayscale opacity-55 z-0"
+          className="absolute inset-0 w-full h-full object-cover grayscale opacity-60 z-0"
           loading="lazy"
           decoding="async"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/55 via-[#F7F3EE]/45 to-[#EDE5DA]/65 z-0"></div>
+        <div
+          className="absolute inset-0 z-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(249,247,245,0.52) 0%, rgba(244,239,233,0.45) 55%, rgba(214,191,134,0.62) 100%)',
+          }}
+        ></div>
 
         <div className="max-w-3xl mx-auto relative z-10">
-          <div className="bg-[#F9F7F5]/72 backdrop-blur-md border-t-4 border-[#964B36] border-x border-b border-white/80 rounded-3xl p-7 sm:p-11 shadow-[0_20px_50px_rgba(33,36,46,0.16)]">
+          <div className="bg-[#F9F7F5]/65 backdrop-blur-xl border border-[#D1C292]/85 ring-1 ring-[#E8D9AD]/50 rounded-3xl p-7 sm:p-11 shadow-[0_24px_60px_rgba(33,36,46,0.18)]">
             <div className="text-center mb-8">
               <span className="text-xs md:text-sm font-semibold tracking-[0.22em] text-[#964B36] uppercase block mb-2.5">
                 Colección Limitada · Barbasquillo, Manta
@@ -1031,7 +1037,7 @@ export default function ArienzoLandingPremium() {
                     autoComplete="name"
                     value={formInferior.nombres}
                     onChange={e => setFormInferior({...formInferior, nombres: e.target.value.replace(/[0-9!@#\$%^&*()_+=\[\]{};':"\\|,.<>/?]/g, '')})}
-                    className="w-full bg-white/80 backdrop-blur-sm border border-neutral-300/90 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white transition-colors"
+                    className="w-full bg-white/75 backdrop-blur-md border border-[#D1C292]/75 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white/95 transition-colors"
                   />
                   <input
                     required
@@ -1040,7 +1046,7 @@ export default function ArienzoLandingPremium() {
                     autoComplete="tel"
                     value={formInferior.telefono}
                     onChange={e => setFormInferior({...formInferior, telefono: e.target.value.replace(/\D/g, '').slice(0, 15)})}
-                    className="w-full bg-white/80 backdrop-blur-sm border border-neutral-300/90 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white transition-colors"
+                    className="w-full bg-white/75 backdrop-blur-md border border-[#D1C292]/75 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white/95 transition-colors"
                   />
                 </div>
 
@@ -1052,13 +1058,13 @@ export default function ArienzoLandingPremium() {
                     autoComplete="email"
                     value={formInferior.email}
                     onChange={e => setFormInferior({...formInferior, email: e.target.value})}
-                    className="w-full bg-white/80 backdrop-blur-sm border border-neutral-300/90 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white transition-colors"
+                    className="w-full bg-white/75 backdrop-blur-md border border-[#D1C292]/75 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] focus:bg-white/95 transition-colors"
                   />
                   <select
                     required
                     value={formInferior.ciudad}
                     onChange={e => setFormInferior({...formInferior, ciudad: e.target.value})}
-                    className="w-full bg-white/80 backdrop-blur-sm border border-neutral-300/90 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-800 focus:outline-none focus:border-[#964B36] focus:bg-white transition-colors cursor-pointer"
+                    className="w-full bg-white/75 backdrop-blur-md border border-[#D1C292]/75 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-800 focus:outline-none focus:border-[#964B36] focus:bg-white/95 transition-colors cursor-pointer"
                   >
                     <option value="" disabled>Selecciona tu ciudad de residencia</option>
                     <option value="Manta">Manta</option>
@@ -1077,7 +1083,7 @@ export default function ArienzoLandingPremium() {
                     onChange={(e) => setAceptaDatos(e.target.checked)}
                     className="mt-1 h-4 w-4 rounded border-neutral-400 text-[#964B36] focus:ring-[#964B36] shrink-0"
                   />
-                  <span className="text-xs sm:text-[13px] text-neutral-700 leading-relaxed">
+                  <span className="text-xs sm:text-[13px] text-neutral-800 leading-relaxed">
                     Al dar clic, autorizo de manera expresa a <strong className="font-semibold text-neutral-900">Arienzo</strong> a realizar el tratamiento de mis datos personales conforme a la política de privacidad y autorización para tratamiento de datos personales. He sido informado, conozco y acepto.
                   </span>
                 </label>
@@ -1118,7 +1124,7 @@ export default function ArienzoLandingPremium() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEventRadar('CLIC_WHATSAPP', 'Hizo clic en Asesor Activo (WhatsApp) al final de la landing')}
-              className="mt-8 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-white/90 backdrop-blur-md border border-[#EAE3DC] hover:border-[#25D366]/70 shadow-sm hover:shadow-md transition-all duration-300 group"
+              className="mt-8 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-white/85 backdrop-blur-md border border-[#D1C292]/80 hover:border-[#25D366]/70 shadow-sm hover:shadow-md transition-all duration-300 group"
             >
               <span className="relative flex h-3 w-3 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-75"></span>
@@ -1460,7 +1466,7 @@ export default function ArienzoLandingPremium() {
         </div>
 
         <div className="border-t border-white/15 bg-black/25 py-5 px-6 text-center text-xs md:text-sm font-medium text-neutral-300">
-          © {new Date().getFullYear()} Arienzo Living · Konkeri. Todos los derechos reservados.
+          © {new Date().getFullYear()} Arienzo Living. Todos los derechos reservados.
         </div>
       </footer>
 
