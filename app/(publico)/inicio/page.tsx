@@ -848,8 +848,8 @@ export default function ArienzoLandingPremium() {
         </div>
       )}
 
-      {/* 5. GALERÍA DEL PROYECTO */}
-      <section className="py-16 md:py-20 bg-[#21242E] relative overflow-hidden text-center">
+      {/* 5. GALERÍA DEL PROYECTO (MISMO FONDO OSCURO QUE RESPALDO INSTITUCIONAL) */}
+      <section className="py-16 md:py-20 bg-[#2A2F3B] relative overflow-hidden text-center">
         <div className="max-w-6xl mx-auto relative z-10 px-6 mb-6">
           <span className="text-xs md:text-sm font-semibold tracking-[0.24em] text-[#E8D9AD] uppercase mb-3 block">Galería del Proyecto</span>
           <h3 className="text-3xl md:text-4xl font-semibold text-white tracking-tight" style={{ fontFamily: "'Outfit', sans-serif" }}>Imágenes que hablan por sí solas.</h3>
@@ -962,7 +962,7 @@ export default function ArienzoLandingPremium() {
         </div>
       </section>
 
-      {/* 7. RESPALDO INSTITUCIONAL (PÁRRAFOS NIVELADOS EN EXTENSIÓN) */}
+      {/* 7. RESPALDO INSTITUCIONAL (TEXTOS DE CONTENIDO MÁS COMPACTOS Y UNIFORMES) */}
       <section className="py-20 md:py-28 px-6 bg-[#2A2F3B] text-white">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16 md:mb-20">
@@ -973,23 +973,23 @@ export default function ArienzoLandingPremium() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-8 md:divide-x divide-white/20 max-w-7xl mx-auto">
             <div className="md:px-8 text-center group">
               <span className="text-xs md:text-sm font-semibold tracking-[0.2em] uppercase text-[#F3E6BE] block mb-3">Diseño Arquitectónico</span>
-              <h4 className="text-2xl md:text-[26px] font-semibold text-white mb-5" style={{ fontFamily: "'Outfit', sans-serif" }}>DIEZ + MULLER</h4>
-              <p className="text-[16px] md:text-[17px] text-neutral-100 font-normal leading-[1.7]">
-                Reconocido estudio quiteño de arquitectura contemporánea y autores de Serene en Marina Blue. Aportan diseño funcional, estética depurada y alto valor residencial en cada espacio.
+              <h4 className="text-xl md:text-2xl font-semibold text-white mb-4" style={{ fontFamily: "'Outfit', sans-serif" }}>DIEZ + MULLER</h4>
+              <p className="text-sm md:text-[15px] text-neutral-100 font-normal leading-[1.68]">
+                Estudio de arquitectura contemporánea en Ecuador, autores de Serene en Marina Blue. Aportan diseño funcional, elegancia y calidad espacial en cada residencia.
               </p>
             </div>
             <div className="md:px-8 text-center group border-t border-white/20 md:border-t-0 pt-8 md:pt-0">
               <span className="text-xs md:text-sm font-semibold tracking-[0.2em] uppercase text-[#F3E6BE] block mb-3">Construcción</span>
-              <h4 className="text-2xl md:text-[26px] font-semibold text-white mb-5" style={{ fontFamily: "'Outfit', sans-serif" }}>CARRASCO SUAREZ</h4>
-              <p className="text-[16px] md:text-[17px] text-neutral-100 font-normal leading-[1.7]">
-                Constructora con sólida trayectoria desde 1992. Amplia experiencia ejecutando obras residenciales premium en la costa ecuatoriana, garantizando altos estándares de calidad, seguridad y cumplimiento en cada proyecto asignado.
+              <h4 className="text-xl md:text-2xl font-semibold text-white mb-4" style={{ fontFamily: "'Outfit', sans-serif" }}>CARRASCO SUAREZ</h4>
+              <p className="text-sm md:text-[15px] text-neutral-100 font-normal leading-[1.68]">
+                Constructora con trayectoria desde 1992 en obras residenciales en la costa. Respalda la ejecución técnica, seguridad y cumplimiento en cada etapa del proyecto.
               </p>
             </div>
             <div className="md:px-8 text-center group border-t border-white/20 md:border-t-0 pt-8 md:pt-0">
               <span className="text-xs md:text-sm font-semibold tracking-[0.2em] uppercase text-[#F3E6BE] block mb-3">Desarrollo y Ventas</span>
-              <h4 className="text-2xl md:text-[26px] font-semibold text-white mb-5" style={{ fontFamily: "'Outfit', sans-serif" }}>KONKERI</h4>
-              <p className="text-[16px] md:text-[17px] text-neutral-100 font-normal leading-[1.7]">
-                Promotora inmobiliaria en Manta enfocada en estructuración integral y tecnología aplicada al sector. Desarrolla proyectos sólidos y bien planificados, alineados con la plusvalía y demanda real del mercado.
+              <h4 className="text-xl md:text-2xl font-semibold text-white mb-4" style={{ fontFamily: "'Outfit', sans-serif" }}>KONKERI</h4>
+              <p className="text-sm md:text-[15px] text-neutral-100 font-normal leading-[1.68]">
+                Promotora inmobiliaria en Manta enfocada en estructuración y tecnología. Impulsa desarrollos planificados y orientados a la plusvalía sostenible del sector.
               </p>
             </div>
           </div>
@@ -1001,22 +1001,26 @@ export default function ArienzoLandingPremium() {
         <img
           src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/familia-en-sala-banco-imagenes-ia.jpg"
           alt="Arienzo Barbasquillo"
-          className="absolute inset-0 w-full h-full object-cover grayscale opacity-35 z-0"
+          className="absolute inset-0 w-full h-full object-cover grayscale opacity-50 z-0"
           loading="lazy"
           decoding="async"
         />
         <div
-          className="absolute inset-0 z-0"
+          className="absolute inset-0 z-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(250,247,242,0.48) 62%, rgba(209,194,146,0.22) 100%)',
+              'linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(250,247,242,0.38) 62%, rgba(209,194,146,0.26) 100%)',
           }}
         ></div>
 
         <div className="max-w-3xl mx-auto relative z-10">
           <div
-            className="bg-white/30 border border-[#D1C292]/85 ring-1 ring-[#E8D9AD]/45 rounded-3xl p-7 sm:p-11 shadow-[0_24px_60px_rgba(33,36,46,0.14)]"
-            style={{ backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}
+            className="border border-[#D1C292]/90 ring-1 ring-[#E8D9AD]/60 rounded-3xl p-7 sm:p-11 shadow-[0_24px_60px_rgba(33,36,46,0.18)]"
+            style={{
+              backgroundColor: 'rgba(249, 247, 245, 0.42)',
+              backdropFilter: 'blur(22px) saturate(135%)',
+              WebkitBackdropFilter: 'blur(22px) saturate(135%)',
+            }}
           >
             <div className="text-center mb-8">
               <span className="text-xs md:text-sm font-semibold tracking-[0.22em] text-[#964B36] uppercase block mb-2.5">
@@ -1043,8 +1047,12 @@ export default function ArienzoLandingPremium() {
                     autoComplete="name"
                     value={formInferior.nombres}
                     onChange={e => setFormInferior({...formInferior, nombres: e.target.value.replace(/[0-9!@#\$%^&*()_+=\[\]{};':"\\|,.<>/?]/g, '')})}
-                    className="w-full bg-white/55 border border-[#D1C292]/80 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] focus:bg-white/85 transition-colors"
-                    style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
+                    className="w-full border border-[#D1C292]/85 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] transition-colors"
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.62)',
+                      backdropFilter: 'blur(12px)',
+                      WebkitBackdropFilter: 'blur(12px)',
+                    }}
                   />
                   <input
                     required
@@ -1053,8 +1061,12 @@ export default function ArienzoLandingPremium() {
                     autoComplete="tel"
                     value={formInferior.telefono}
                     onChange={e => setFormInferior({...formInferior, telefono: e.target.value.replace(/\D/g, '').slice(0, 15)})}
-                    className="w-full bg-white/55 border border-[#D1C292]/80 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] focus:bg-white/85 transition-colors"
-                    style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
+                    className="w-full border border-[#D1C292]/85 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] transition-colors"
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.62)',
+                      backdropFilter: 'blur(12px)',
+                      WebkitBackdropFilter: 'blur(12px)',
+                    }}
                   />
                 </div>
 
@@ -1066,15 +1078,23 @@ export default function ArienzoLandingPremium() {
                     autoComplete="email"
                     value={formInferior.email}
                     onChange={e => setFormInferior({...formInferior, email: e.target.value})}
-                    className="w-full bg-white/55 border border-[#D1C292]/80 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] focus:bg-white/85 transition-colors"
-                    style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
+                    className="w-full border border-[#D1C292]/85 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-900 placeholder:text-neutral-600 focus:outline-none focus:border-[#964B36] transition-colors"
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.62)',
+                      backdropFilter: 'blur(12px)',
+                      WebkitBackdropFilter: 'blur(12px)',
+                    }}
                   />
                   <select
                     required
                     value={formInferior.ciudad}
                     onChange={e => setFormInferior({...formInferior, ciudad: e.target.value})}
-                    className="w-full bg-white/55 border border-[#D1C292]/80 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-800 focus:outline-none focus:border-[#964B36] focus:bg-white/85 transition-colors cursor-pointer"
-                    style={{ backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }}
+                    className="w-full border border-[#D1C292]/85 rounded-xl px-4 py-3.5 text-base font-medium text-neutral-800 focus:outline-none focus:border-[#964B36] transition-colors cursor-pointer"
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.62)',
+                      backdropFilter: 'blur(12px)',
+                      WebkitBackdropFilter: 'blur(12px)',
+                    }}
                   >
                     <option value="" disabled>Selecciona tu ciudad de residencia</option>
                     <option value="Manta">Manta</option>
