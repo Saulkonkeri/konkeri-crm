@@ -364,7 +364,7 @@ export default function ArienzoLandingPremium() {
           />
           <button 
             onClick={() => abrirModalVIP()}
-            className={`text-xs md:text-[13px] font-bold uppercase tracking-[0.16em] px-5 py-3 md:px-7 md:py-3.5 rounded-full transition-all duration-300 ${scrolled ? 'bg-[#964B36] text-white hover:bg-[#7d3e2c] shadow-md' : 'bg-black/30 backdrop-blur-md text-white border border-white/60 hover:bg-white hover:text-[#964B36]'}`}
+            className={`text-xs md:text-[13px] font-bold uppercase tracking-[0.16em] px-5 py-3 md:px-7 md:py-3.5 rounded-full transition-all duration-300 ${scrolled ? 'bg-[#964B36] text-white hover:bg-[#7d3e2c] shadow-md' : 'bg-black/35 backdrop-blur-md text-white border border-white/75 hover:bg-white hover:text-[#964B36]'}`}
           >
             Registrarse
           </button>
@@ -381,41 +381,38 @@ export default function ArienzoLandingPremium() {
           loading="eager"
           decoding="async"
         />
-        {/* Velo editorial más sólido para legibilidad impecable sobre fotografía */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/45 to-black/75 z-0"></div>
+        {/* Velo suave superior e inferior para mantener la escena luminosa sin oscurecer todo */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/60 z-0"></div>
 
         <div className="relative z-10 text-center px-6 w-full max-w-5xl mx-auto pt-12">
-          <div className="inline-block px-6 py-2.5 border border-[#E5D6A8]/70 backdrop-blur-md rounded-full mb-7 md:mb-9 shadow-[0_4px_20px_rgba(0,0,0,0.25)] bg-black/35">
-            <span className="text-xs md:text-sm font-bold tracking-[0.28em] text-[#E8D9AD] uppercase">
-              Manta <span className="opacity-60 font-light mx-1.5">|</span> Barbasquillo
+          <div className="inline-block px-6 py-2.5 border border-[#F3E6BE]/80 backdrop-blur-md rounded-full mb-7 md:mb-9 shadow-[0_4px_20px_rgba(0,0,0,0.3)] bg-black/45">
+            <span className="text-xs md:text-sm font-bold tracking-[0.24em] text-[#F3E6BE] uppercase [text-shadow:0_2px_10px_rgba(0,0,0,0.85)]">
+              PREVENTA EXCLUSIVA · BARBASQUILLO, MANTA
             </span>
           </div>
           
-          <h1 className="text-[2.65rem] sm:text-5xl md:text-6xl lg:text-[5rem] font-medium text-white leading-[1.08] mb-7 tracking-[-0.02em] [text-shadow:0_4px_24px_rgba(0,0,0,0.45)] max-w-4xl mx-auto">
+          <h1 className="text-[2.75rem] sm:text-5xl md:text-6xl lg:text-[5.2rem] font-semibold text-white leading-[1.08] mb-7 tracking-[-0.02em] [text-shadow:0_4px_24px_rgba(0,0,0,0.82),0_2px_6px_rgba(0,0,0,0.95)] max-w-4xl mx-auto">
             Todo empieza con <br />
-            <span className="font-light italic text-[#F9F7F5]">una buena ubicación.</span>
+            <span className="font-semibold text-[#F3E6BE]">una buena ubicación.</span>
           </h1>
           
-          <div className="mb-10 md:mb-12 flex flex-col items-center gap-4">
-            <p className="text-lg sm:text-xl md:text-2xl text-white/95 font-medium max-w-2xl mx-auto leading-relaxed [text-shadow:0_2px_14px_rgba(0,0,0,0.55)]">
-              Colección exclusiva de solo <strong className="text-white font-bold">22 departamentos premium</strong> de 1, 2 y 3 dormitorios.
-            </p>
-            <p className="text-3xl md:text-4xl text-[#E8D9AD] font-bold tracking-wide [text-shadow:0_2px_18px_rgba(0,0,0,0.65)]">
-              Desde $129.000
+          <div className="mb-10 md:mb-12 flex flex-col items-center">
+            <p className="text-xl sm:text-2xl md:text-[28px] text-white font-semibold tracking-wide [text-shadow:0_3px_18px_rgba(0,0,0,0.88),0_1px_4px_rgba(0,0,0,0.98)]">
+              22 departamentos <span className="text-[#F3E6BE]/85 font-normal mx-2">|</span> <span className="text-[#F3E6BE] font-bold">Desde $129.000</span>
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-5">
             <button 
               onClick={abrirCalendly}
-              className="group w-full sm:w-auto bg-[#964B36] text-white px-8 py-4 md:px-10 md:py-4 rounded-full text-xs md:text-sm font-bold uppercase tracking-[0.14em] transition-all duration-300 shadow-[0_6px_25px_rgba(150,75,54,0.6)] hover:shadow-[0_10px_35px_rgba(150,75,54,0.85)] hover:-translate-y-1 flex items-center justify-center gap-2.5"
+              className="group w-full sm:w-auto bg-[#964B36] text-white px-8 py-4 md:px-10 md:py-4 rounded-full text-xs md:text-sm font-bold uppercase tracking-[0.14em] transition-all duration-300 shadow-[0_6px_25px_rgba(150,75,54,0.7)] hover:shadow-[0_10px_35px_rgba(150,75,54,0.9)] hover:-translate-y-1 flex items-center justify-center gap-2.5"
             >
               <svg className="w-4 h-4 opacity-95 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
               Agendar Presentación
             </button>
             <button 
               onClick={() => abrirModalVIP()}
-              className="w-full sm:w-auto bg-black/45 backdrop-blur-md border border-white/70 text-white px-8 py-4 md:px-10 md:py-4 rounded-full text-xs md:text-sm font-bold uppercase tracking-[0.14em] hover:bg-white hover:text-[#964B36] transition-all duration-300 hover:-translate-y-1 shadow-[0_6px_24px_rgba(0,0,0,0.35)]"
+              className="w-full sm:w-auto bg-black/45 backdrop-blur-md border border-white/80 text-white px-8 py-4 md:px-10 md:py-4 rounded-full text-xs md:text-sm font-bold uppercase tracking-[0.14em] hover:bg-white hover:text-[#964B36] transition-all duration-300 hover:-translate-y-1 shadow-[0_6px_24px_rgba(0,0,0,0.45)]"
             >
               Solicitar Precios
             </button>
@@ -423,10 +420,10 @@ export default function ArienzoLandingPremium() {
         </div>
 
         <div className="absolute bottom-6 right-6 md:bottom-10 md:right-10 z-20 flex flex-col items-end">
-          <span className="text-[10px] md:text-xs font-medium text-white/85 uppercase tracking-[0.22em] mb-1 [text-shadow:0_2px_6px_rgba(0,0,0,0.8)]">Diseño Arquitectónico</span>
+          <span className="text-[10px] md:text-xs font-medium text-white/95 uppercase tracking-[0.22em] mb-1 [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">Diseño Arquitectónico</span>
           <div className="flex items-center gap-2.5">
-            <div className="w-5 md:w-8 h-[1px] bg-[#E8D9AD] shadow-sm"></div>
-            <span className="text-xs md:text-sm font-bold tracking-[0.18em] text-[#E8D9AD] uppercase [text-shadow:0_2px_6px_rgba(0,0,0,0.9)]">Diez + Muller</span>
+            <div className="w-5 md:w-8 h-[1px] bg-[#F3E6BE] shadow-sm"></div>
+            <span className="text-xs md:text-sm font-bold tracking-[0.18em] text-[#F3E6BE] uppercase [text-shadow:0_2px_10px_rgba(0,0,0,0.95)]">Diez + Muller</span>
           </div>
         </div>
       </section>
