@@ -36,7 +36,9 @@ export default function ArienzoLandingPremium() {
   const [imagenIndex, setImagenIndex] = useState<number | null>(null);
   const [planoZoom, setPlanoZoom] = useState<string | null>(null); 
   const [cargando, setCargando] = useState(false);
+  const [cargandoInferior, setCargandoInferior] = useState(false);
   const [solicitudEnviada, setSolicitudEnviada] = useState(false);
+  const [registroInferiorEnviado, setRegistroInferiorEnviado] = useState(false);
   const [brochureDescargado, setBrochureDescargado] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -44,6 +46,7 @@ export default function ArienzoLandingPremium() {
   const [modeloActivo, setModeloActivo] = useState(modelosArienzo[0]);
 
   const [formData, setFormData] = useState({ nombres: '', telefono: '', email: '', ciudad: '', modeloCotizado: '' });
+  const [formInferior, setFormInferior] = useState({ nombres: '', telefono: '', email: '', ciudad: '' });
   const [formBrochure, setFormBrochure] = useState({ nombres: '', telefono: '', email: '', ciudad: '' });
 
   const imagenesGaleria = useMemo(() => [
@@ -55,7 +58,6 @@ export default function ArienzoLandingPremium() {
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/Arienzo-Plaza-Comercial-1-1.jpg"
   ], []);
 
-  // Solo 3 repeticiones (18 nodos en lugar de 90) para mantener fluidez en móvil
   const imagenesInfinitas = useMemo(() => {
     return Array(3).fill(imagenesGaleria).flat();
   }, [imagenesGaleria]);
@@ -101,7 +103,6 @@ export default function ArienzoLandingPremium() {
       registrarVisitaInicial();
     }
 
-    // Scroll optimizado con requestAnimationFrame y listener pasivo
     let ticking = false;
     const handleScrollNav = () => {
       if (ticking) return;
@@ -146,7 +147,7 @@ export default function ArienzoLandingPremium() {
       (window as any).fbq('trackCustom', accion);
     }
     try {
-      const emailConocido = localStorage.getItem('arienzo_lead_email') || formData.email || formBrochure.email;
+      const emailConocido = localStorage.getItem('arienzo_lead_email') || formData.email || formInferior.email || formBrochure.email;
       const visitorId = localStorage.getItem('arienzo_visitor_id') || generateUUID();
       await supabase.from('tracking_inventario').insert([{
         visitor_id: visitorId,
@@ -277,6 +278,60 @@ export default function ArienzoLandingPremium() {
     }
   };
 
+  const procesarFormularioInferior = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCargandoInferior(true);
+    const correoLimpio = formInferior.email.trim().toLowerCase();
+
+    if (!correoLimpio.includes('@') || !correoLimpio.includes('.')) {
+      alert("Por favor ingresa un correo electrónico válido.");
+      setCargandoInferior(false);
+      return;
+    }
+
+    const qrSourceGuardado = typeof window !== 'undefined' ? sessionStorage.getItem('arienzo_qr_source') : null;
+    const origenDinamico = qrSourceGuardado ? 'QR Valla Obra' : 'Landing - Formulario Inferior';
+    const campanaDinamica = qrSourceGuardado || 'Tráfico Web General';
+
+    try {
+      const { error: errorUpsert } = await supabase.from('clientes').upsert([{
+        nombres: formInferior.nombres,
+        telefono: formInferior.telefono,
+        email: correoLimpio,
+        ciudad_residencia: formInferior.ciudad,
+        tipo: 'prospecto',
+        origen_captacion: origenDinamico,
+        campana: campanaDinamica,
+        estado: 'Interesado',
+        temperatura: '☀️ Tibio',
+        estado_acceso: 'pendiente',
+        created_at: new Date().toISOString()
+      }], { onConflict: 'email' });
+
+      if (errorUpsert) {
+        console.error("Error al insertar Lead Formulario Inferior:", errorUpsert);
+        alert("Hubo un problema al registrar tus datos en la base. Inténtalo de nuevo.");
+        setCargandoInferior(false);
+        return;
+      }
+
+      localStorage.setItem('arienzo_lead_email', correoLimpio);
+      await trackEventRadar('REGISTRO_COMPLETADO', `Se registró desde el formulario inferior en: ${origenDinamico}`);
+
+      if (typeof window !== 'undefined' && (window as any).fbq) {
+        (window as any).fbq('track', 'Lead');
+      }
+
+      setRegistroInferiorEnviado(true);
+      setFormInferior({ nombres: '', telefono: '', email: '', ciudad: '' });
+    } catch (error) {
+      console.error(error);
+      alert("Ocurrió un error inesperado.");
+    } finally {
+      setCargandoInferior(false);
+    }
+  };
+
   const procesarDescargaBrochure = async (e: React.FormEvent) => {
     e.preventDefault();
     setCargando(true);
@@ -381,7 +436,6 @@ export default function ArienzoLandingPremium() {
           loading="eager"
           decoding="async"
         />
-        {/* Velo suave superior e inferior para mantener la escena luminosa sin oscurecer todo */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/60 z-0"></div>
 
         <div className="relative z-10 text-center px-6 w-full max-w-5xl mx-auto pt-12">
@@ -391,13 +445,13 @@ export default function ArienzoLandingPremium() {
             </span>
           </div>
           
-          <h1 className="text-[2.75rem] sm:text-5xl md:text-6xl lg:text-[5.2rem] font-semibold text-white leading-[1.08] mb-7 tracking-[-0.02em] [text-shadow:0_4px_24px_rgba(0,0,0,0.82),0_2px_6px_rgba(0,0,0,0.95)] max-w-4xl mx-auto">
+          <h1 className="text-[2.55rem] sm:text-5xl md:text-6xl font-semibold text-white leading-[1.1] mb-7 tracking-[-0.02em] [text-shadow:0_4px_24px_rgba(0,0,0,0.82),0_2px_6px_rgba(0,0,0,0.95)] max-w-4xl mx-auto">
             Todo empieza con <br />
             <span className="font-semibold text-[#F3E6BE]">una buena ubicación.</span>
           </h1>
           
           <div className="mb-10 md:mb-12 flex flex-col items-center">
-            <p className="text-xl sm:text-2xl md:text-[28px] text-white font-semibold tracking-wide [text-shadow:0_3px_18px_rgba(0,0,0,0.88),0_1px_4px_rgba(0,0,0,0.98)]">
+            <p className="text-xl sm:text-2xl md:text-[26px] text-white font-semibold tracking-wide [text-shadow:0_3px_18px_rgba(0,0,0,0.88),0_1px_4px_rgba(0,0,0,0.98)]">
               22 departamentos <span className="text-[#F3E6BE]/85 font-normal mx-2">|</span> <span className="text-[#F3E6BE] font-bold">Desde $129.000</span>
             </p>
           </div>
@@ -440,11 +494,11 @@ export default function ArienzoLandingPremium() {
                 <div className="h-[2px] w-8 bg-[#964B36]"></div>
                 <span className="text-sm md:text-[15px] font-bold tracking-[0.22em] text-[#964B36] uppercase">Barbasquillo, Manta</span>
               </div>
-              <h3 className="text-3xl sm:text-4xl md:text-5xl font-medium text-neutral-900 leading-[1.12] mb-6 md:mb-8 tracking-tight">
+              <h3 className="text-3xl sm:text-4xl md:text-5xl font-semibold text-neutral-900 leading-[1.12] mb-6 md:mb-8 tracking-tight">
                 La mejor zona <br className="hidden md:block"/> de la ciudad.
               </h3>
               <p className="text-[17px] md:text-[19px] text-neutral-700 font-normal leading-[1.7] mb-6">
-                Vivir en Arienzo es disfrutar de una ubicación estratégica. A pasos de La Quadra y del nuevo Riocentro Plaza Barbasquillo, con acceso inmediato a hoteles, restaurantes y las principales vías de conexión.
+                Vivir en Arienzo es disfrutar de una ubicación estratégica. Al ingreso de la urbanización Lomas de Barbasquillo, a una cuadra del nuevo Paseo Shopping Plaza Barbasquillo, con acceso inmediato a hoteles, restaurantes y las principales vías de conexión.
               </p>
             </div>
 
@@ -507,7 +561,7 @@ export default function ArienzoLandingPremium() {
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="text-center mb-16 md:mb-20">
             <span className="text-sm md:text-[15px] font-bold tracking-[0.22em] text-[#964B36] uppercase mb-4 block">Amenidades Exclusivas</span>
-            <h3 className="text-3xl sm:text-4xl md:text-5xl font-medium text-neutral-900 tracking-tight mb-6 leading-[1.12]">
+            <h3 className="text-3xl sm:text-4xl md:text-5xl font-semibold text-neutral-900 tracking-tight mb-6 leading-[1.12]">
               Espacios pensados para vivir.
             </h3>
             <p className="max-w-2xl mx-auto text-[17px] md:text-[19px] text-neutral-600 font-normal leading-[1.7]">
@@ -596,8 +650,8 @@ export default function ArienzoLandingPremium() {
               <div className="h-[1px] w-8 md:w-12 bg-[#964B36]/40"></div>
             </div>
             
-            <h2 className="text-[#21242E] text-4xl sm:text-5xl lg:text-6xl font-medium tracking-tight mb-6 leading-tight drop-shadow-sm">
-              Tipologías <span className="font-light italic text-neutral-500">de Autor</span>
+            <h2 className="text-[#21242E] text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight mb-6 leading-tight drop-shadow-sm">
+              Tipologías <span className="font-medium italic text-neutral-500">de Autor</span>
             </h2>
             
             <p className="max-w-2xl mx-auto text-[17px] md:text-xl text-neutral-700 font-normal leading-[1.7]">
@@ -748,7 +802,7 @@ export default function ArienzoLandingPremium() {
       <section className="py-16 md:py-20 bg-[#21242E] relative overflow-hidden text-center">
         <div className="max-w-6xl mx-auto relative z-10 px-6 mb-6">
           <span className="text-xs md:text-sm font-bold tracking-[0.25em] text-[#E8D9AD] uppercase mb-3 block">Galería del Proyecto</span>
-          <h3 className="text-3xl md:text-4xl font-medium text-white tracking-tight">Imágenes que hablan por sí solas.</h3>
+          <h3 className="text-3xl md:text-4xl font-semibold text-white tracking-tight">Imágenes que hablan por sí solas.</h3>
         </div>
 
         <div className="relative w-full z-20 mb-8">
@@ -795,45 +849,6 @@ export default function ArienzoLandingPremium() {
         </div>
       </section>
 
-      {/* LIGHTBOX GALERÍA */}
-      {imagenIndex !== null && (
-        <div 
-          className="fixed inset-0 bg-[#21242E]/98 z-[70] flex items-center justify-center p-4 md:p-8 backdrop-blur-md animate-in fade-in cursor-zoom-out" 
-          onClick={() => setImagenIndex(null)}
-        >
-          <button className="absolute top-6 right-6 text-white/70 hover:text-white text-5xl font-light transition-colors z-50 cursor-pointer" onClick={(e) => { e.stopPropagation(); setImagenIndex(null); }}>&times;</button>
-          <button onClick={(e) => { e.stopPropagation(); prevImagen(e); }} className="absolute left-2 md:left-10 text-white/60 hover:text-white text-5xl md:text-7xl p-2 md:p-4 z-50 transition-all hover:scale-110 cursor-pointer">&#8249;</button>
-          
-          <div className="relative w-full max-w-5xl h-[80vh] flex items-center justify-center">
-            <img 
-              src={imagenesGaleria[imagenIndex]} 
-              alt="Vista Ampliada" 
-              className="max-w-full max-h-[80vh] object-contain rounded-md shadow-2xl pointer-events-none" 
-            />
-          </div>
-          
-          <button onClick={(e) => { e.stopPropagation(); nextImagen(e); }} className="absolute right-2 md:right-10 text-white/60 hover:text-white text-5xl md:text-7xl p-2 md:p-4 z-50 transition-all hover:scale-110 cursor-pointer">&#8250;</button>
-        </div>
-      )}
-
-      {/* LIGHTBOX ZOOM PLANOS */}
-      {planoZoom && (
-        <div 
-          className="fixed inset-0 bg-white/95 z-[80] flex items-center justify-center p-8 md:p-24 backdrop-blur-md animate-in fade-in cursor-zoom-out" 
-          onClick={() => setPlanoZoom(null)}
-        >
-          <button className="absolute top-6 right-6 text-neutral-600 hover:text-neutral-900 text-5xl font-light transition-colors z-50 cursor-pointer" onClick={(e) => { e.stopPropagation(); setPlanoZoom(null); }}>&times;</button>
-          
-          <div className="relative w-full h-full max-w-6xl mx-auto flex items-center justify-center">
-            <img 
-              src={planoZoom} 
-              alt="Plano Ampliado" 
-              className="max-w-full max-h-full object-contain mix-blend-multiply drop-shadow-2xl animate-in zoom-in-95 pointer-events-none" 
-            />
-          </div>
-        </div>
-      )}
-
       {/* 6. VISIÓN DE INVERSIÓN */}
       <section className="py-20 md:py-28 px-6 bg-[#FDFCFB] relative border-t border-[#EAE3DC] overflow-hidden">
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:40px_40px]"></div>
@@ -843,7 +858,7 @@ export default function ArienzoLandingPremium() {
           <div className="w-[1px] h-12 bg-gradient-to-b from-transparent to-[#964B36] mx-auto mb-6"></div>
           
           <span className="text-xs md:text-sm font-bold tracking-[0.25em] text-[#964B36] uppercase mb-4 block">Inversión Temprana</span>
-          <h3 className="text-3xl sm:text-4xl md:text-5xl font-medium text-neutral-900 mb-6 tracking-tight leading-[1.12]">Visión de Inversión</h3>
+          <h3 className="text-3xl sm:text-4xl md:text-5xl font-semibold text-neutral-900 mb-6 tracking-tight leading-[1.12]">Visión de Inversión</h3>
           
           <p className="text-[17px] md:text-[19px] text-neutral-700 font-normal leading-[1.7] mb-10">
             Arienzo representa una entrada estratégica en un sector premium consolidado. Ingresar en la etapa de <strong className="font-bold text-[#964B36]">lanzamiento en planos</strong> permite capturar la mayor plusvalía del proyecto. Un formato íntimo que ofrece exclusividad y flexibilidad, ideal tanto para residencia principal como para modelo de renta.
@@ -863,7 +878,7 @@ export default function ArienzoLandingPremium() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16 md:mb-20">
             <span className="text-sm font-bold tracking-[0.28em] text-[#E8D9AD] uppercase mb-4 block">Confianza y Experiencia</span>
-            <h3 className="text-3xl sm:text-4xl md:text-5xl font-medium text-white tracking-tight">Respaldo Institucional</h3>
+            <h3 className="text-3xl sm:text-4xl md:text-5xl font-semibold text-white tracking-tight">Respaldo Institucional</h3>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-8 md:divide-x divide-white/15 max-w-7xl mx-auto">
@@ -892,51 +907,128 @@ export default function ArienzoLandingPremium() {
         </div>
       </section>
 
-      {/* 8. CERRADA FINAL */}
-      <section className="py-20 md:py-28 bg-[#F9F7F5] text-center px-6 relative border-b-[2px] border-[#D1C292] overflow-hidden">
-        <div className="hidden md:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#D1C292]/20 rounded-full blur-[80px] pointer-events-none select-none z-0"></div>
+      {/* 8. CERRADA FINAL + FORMULARIO INTEGRADO */}
+      <section className="py-20 md:py-28 bg-[#F9F7F5] px-6 relative border-b-[2px] border-[#D1C292] overflow-hidden">
+        <div className="hidden md:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] bg-[#D1C292]/20 rounded-full blur-[90px] pointer-events-none select-none z-0"></div>
         
-        <div className="max-w-2xl mx-auto flex flex-col items-center relative z-10">
-          <h2 className="text-xs md:text-sm font-bold tracking-[0.28em] text-[#964B36] uppercase mb-4">Colección Limitada</h2>
-          <h3 className="text-3xl sm:text-4xl md:text-5xl font-medium tracking-tight text-neutral-900 mb-5 leading-[1.12]">Sé uno de los pocos privilegiados.</h3>
-          
-          <div className="text-[17px] md:text-[19px] text-neutral-700 font-normal mb-10 leading-[1.7] max-w-2xl">
-            <p className="mb-2.5">El privilegio de pertenecer está limitado a <strong className="font-bold text-neutral-900">solo 22 departamentos</strong>.</p>
-            <p>Oportunidades en etapa de pre-lanzamiento. Solicita tu registro para descubrir tipologías y disponibilidad en tiempo real.</p>
-          </div>
-          
-          <div className="flex flex-col sm:flex-row justify-center gap-4 w-full sm:w-auto">
-            <button 
-              onClick={abrirCalendly}
-              className="group w-full sm:w-auto bg-[#964B36] text-white px-8 py-4 md:px-10 md:py-4 rounded-full text-xs md:text-sm font-bold uppercase tracking-[0.14em] transition-all duration-300 shadow-[0_4px_20px_rgba(150,75,54,0.4)] hover:shadow-[0_8px_30px_rgba(150,75,54,0.6)] hover:-translate-y-1 flex items-center justify-center gap-2.5"
-            >
-              <svg className="w-4 h-4 opacity-95 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-              Agendar Presentación
-            </button>
-            <button 
-              onClick={() => abrirModalVIP()}
-              className="w-full sm:w-auto bg-[#21242E] text-white px-8 py-4 md:px-10 md:py-4 rounded-full text-xs md:text-sm font-bold uppercase tracking-[0.14em] hover:bg-black transition-all duration-300 hover:-translate-y-1 shadow-xl flex items-center justify-center"
-            >
-              Registrarse
-            </button>
+        <div className="max-w-4xl mx-auto relative z-10">
+          <div className="text-center flex flex-col items-center mb-12">
+            <h2 className="text-xs md:text-sm font-bold tracking-[0.28em] text-[#964B36] uppercase mb-4">Colección Limitada</h2>
+            <h3 className="text-3xl sm:text-4xl md:text-5xl font-semibold tracking-tight text-neutral-900 mb-5 leading-[1.12]">Sé uno de los pocos privilegiados.</h3>
+            
+            <div className="text-[17px] md:text-[19px] text-neutral-700 font-normal leading-[1.7] max-w-2xl">
+              <p className="mb-2">El privilegio de pertenecer está limitado a <strong className="font-bold text-neutral-900">solo 22 departamentos</strong>.</p>
+              <p>Oportunidades en etapa de pre-lanzamiento. Déjanos tus datos para recibir precios, tipologías y disponibilidad en tiempo real.</p>
+            </div>
           </div>
 
-          <a
-            href={`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent('Hola, estoy viendo la página de Arienzo Living y me gustaría conversar con un asesor.')}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => trackEventRadar('CLIC_WHATSAPP', 'Hizo clic en Asesor Activo (WhatsApp) al final de la landing')}
-            className="mt-9 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-white/95 backdrop-blur-sm border border-[#EAE3DC] hover:border-[#25D366]/70 shadow-sm hover:shadow-md transition-all duration-300 group"
-          >
-            <span className="relative flex h-3 w-3 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-[#25D366]"></span>
-            </span>
-            <span className="text-xs md:text-[13px] font-bold uppercase tracking-[0.14em] text-neutral-800 group-hover:text-[#128C7E] transition-colors">
-              Asesor activo ahora · Escribir por WhatsApp
-            </span>
-            <span className="text-neutral-500 group-hover:text-[#128C7E] group-hover:translate-x-0.5 transition-all text-sm">→</span>
-          </a>
+          {/* FORMULARIO INTEGRADO EN LA PÁGINA */}
+          <div className="bg-white border border-[#E5DED4] rounded-3xl p-6 sm:p-10 shadow-xl max-w-3xl mx-auto">
+            {!registroInferiorEnviado ? (
+              <form onSubmit={procesarFormularioInferior} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <input
+                    required
+                    type="text"
+                    placeholder="Nombres Completos"
+                    autoComplete="name"
+                    value={formInferior.nombres}
+                    onChange={e => setFormInferior({...formInferior, nombres: e.target.value.replace(/[0-9!@#\$%^&*()_+=\[\]{};':"\\|,.<>/?]/g, '')})}
+                    className="w-full bg-[#F9F7F5] border border-neutral-300 rounded-xl p-4 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] transition-colors"
+                  />
+                  <input
+                    required
+                    type="tel"
+                    placeholder="WhatsApp (Solo números)"
+                    autoComplete="tel"
+                    value={formInferior.telefono}
+                    onChange={e => setFormInferior({...formInferior, telefono: e.target.value.replace(/\D/g, '').slice(0, 15)})}
+                    className="w-full bg-[#F9F7F5] border border-neutral-300 rounded-xl p-4 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] transition-colors"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <input
+                    required
+                    type="email"
+                    placeholder="Correo Electrónico"
+                    autoComplete="email"
+                    value={formInferior.email}
+                    onChange={e => setFormInferior({...formInferior, email: e.target.value})}
+                    className="w-full bg-[#F9F7F5] border border-neutral-300 rounded-xl p-4 text-base font-medium text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:border-[#964B36] transition-colors"
+                  />
+                  <select
+                    required
+                    value={formInferior.ciudad}
+                    onChange={e => setFormInferior({...formInferior, ciudad: e.target.value})}
+                    className="w-full bg-[#F9F7F5] border border-neutral-300 rounded-xl p-4 text-base font-medium text-neutral-700 focus:outline-none focus:border-[#964B36] transition-colors cursor-pointer"
+                  >
+                    <option value="" disabled>Selecciona tu ciudad de residencia</option>
+                    <option value="Manta">Manta</option>
+                    <option value="Quito">Quito</option>
+                    <option value="Guayaquil">Guayaquil</option>
+                    <option value="Otra Ciudad (Ecuador)">Otra Ciudad (Ecuador)</option>
+                    <option value="Exterior">En el Exterior</option>
+                  </select>
+                </div>
+
+                <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <button
+                    type="submit"
+                    disabled={cargandoInferior}
+                    className="w-full sm:w-auto bg-[#964B36] text-white px-9 py-4 rounded-full text-xs md:text-sm font-bold uppercase tracking-[0.15em] hover:bg-[#7d3e2c] transition-all shadow-lg disabled:opacity-70"
+                  >
+                    {cargandoInferior ? 'Enviando...' : 'Solicitar Precios e Información'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={abrirCalendly}
+                    className="w-full sm:w-auto bg-[#21242E] text-white px-8 py-4 rounded-full text-xs md:text-sm font-bold uppercase tracking-[0.14em] hover:bg-black transition-all flex items-center justify-center gap-2"
+                  >
+                    <svg className="w-4 h-4 text-[#E8D9AD]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    Agendar Presentación
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="text-center py-6">
+                <div className="w-14 h-14 bg-green-50 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <h4 className="text-2xl font-semibold text-neutral-900 mb-2">Solicitud Recibida</h4>
+                <p className="text-base text-neutral-600 max-w-md mx-auto mb-6">
+                  Nuestro equipo comercial validará tu información y se comunicará brevemente a tu WhatsApp.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRegistroInferiorEnviado(false)}
+                  className="bg-[#21242E] text-white rounded-full px-7 py-3 text-xs font-bold uppercase tracking-widest hover:bg-black transition-colors"
+                >
+                  Registrar otro contacto
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="text-center">
+            <a
+              href={`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent('Hola, estoy viendo la página de Arienzo Living y me gustaría conversar con un asesor.')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEventRadar('CLIC_WHATSAPP', 'Hizo clic en Asesor Activo (WhatsApp) al final de la landing')}
+              className="mt-8 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-white/95 backdrop-blur-sm border border-[#EAE3DC] hover:border-[#25D366]/70 shadow-sm hover:shadow-md transition-all duration-300 group"
+            >
+              <span className="relative flex h-3 w-3 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#25D366] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-[#25D366]"></span>
+              </span>
+              <span className="text-xs md:text-[13px] font-bold uppercase tracking-[0.14em] text-neutral-800 group-hover:text-[#128C7E] transition-colors">
+                Asesor activo ahora · Escribir por WhatsApp
+              </span>
+              <span className="text-neutral-500 group-hover:text-[#128C7E] group-hover:translate-x-0.5 transition-all text-sm">→</span>
+            </a>
+          </div>
         </div>
       </section>
 
@@ -1169,25 +1261,76 @@ export default function ArienzoLandingPremium() {
         </div>
       )}
 
-      {/* FOOTER */}
-      <footer className="bg-[#21242E] text-neutral-300 py-12 border-t border-[#D1C292]/30">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
-          <div className="text-sm font-medium tracking-wide text-center md:text-left order-2 md:order-1">
-            Un proyecto de <a href="https://konkeri.com" target="_blank" rel="noopener noreferrer" className="text-[#E8D9AD] hover:text-white transition-colors font-bold tracking-widest ml-1">KONKERI</a>
-          </div>
-
-          <div className="flex flex-col items-center gap-4 order-1 md:order-2">
+      {/* FOOTER DETALLADO CON IDENTIDAD ARIENZO + KONKERI */}
+      <footer className="bg-[#21242E] text-neutral-300 border-t-2 border-[#D1C292]/45">
+        <div className="max-w-7xl mx-auto px-6 py-14 md:py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+          
+          {/* Columna 1: Marca y Respaldo */}
+          <div className="flex flex-col items-center sm:items-start text-center sm:text-left gap-4">
             <img 
               src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/logo%20arienzo%20living%20dorado_Mesa%20de%20trabajo%201.svg" 
               alt="Arienzo Living" 
-              className="w-[155px] md:w-[185px] h-auto opacity-95" 
+              className="w-[160px] md:w-[180px] h-auto opacity-95" 
             />
+            <p className="text-sm text-neutral-300 leading-relaxed">
+              Un proyecto de <a href="https://konkeri.com" target="_blank" rel="noopener noreferrer" className="text-[#E8D9AD] hover:text-white transition-colors font-bold tracking-widest">KONKERI</a>. Colección residencial de 22 departamentos en Manta.
+            </p>
+          </div>
+
+          {/* Columna 2: Ubicación y Oficina */}
+          <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
+            <span className="text-xs font-bold tracking-[0.22em] text-[#E8D9AD] uppercase mb-4">Ubicación</span>
+            <div className="space-y-3.5 text-sm leading-relaxed">
+              <div>
+                <p className="font-semibold text-white">Proyecto · Barbasquillo, Manta</p>
+                <p className="text-neutral-300">Ingreso a Urbanización Lomas de Barbasquillo, a una cuadra del nuevo Paseo Shopping Plaza Barbasquillo.</p>
+              </div>
+              <div>
+                <p className="font-semibold text-white">Oficina Comercial</p>
+                <p className="text-neutral-300">Manta Business Center, Torre B, Oficina 801.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Columna 3: Contacto Directo */}
+          <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
+            <span className="text-xs font-bold tracking-[0.22em] text-[#E8D9AD] uppercase mb-4">Contáctanos</span>
+            <div className="space-y-3 text-sm">
+              <a
+                href={`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent('Hola, deseo información sobre Arienzo Living en Barbasquillo, Manta.')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEventRadar('CLIC_WHATSAPP_FOOTER', 'Hizo clic en WhatsApp desde el footer')}
+                className="block font-semibold text-white hover:text-[#E8D9AD] transition-colors"
+              >
+                WhatsApp · +593 95 952 0325
+              </a>
+              <button
+                type="button"
+                onClick={abrirCalendly}
+                className="block text-neutral-300 hover:text-[#E8D9AD] transition-colors font-medium"
+              >
+                Agendar presentación privada →
+              </button>
+              <button
+                type="button"
+                onClick={() => abrirModalVIP()}
+                className="block text-neutral-300 hover:text-[#E8D9AD] transition-colors font-medium"
+              >
+                Solicitar lista de precios →
+              </button>
+            </div>
+          </div>
+
+          {/* Columna 4: Síguenos */}
+          <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
+            <span className="text-xs font-bold tracking-[0.22em] text-[#E8D9AD] uppercase mb-4">Síguenos</span>
             <a
               href={INSTAGRAM_ARIENZO}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEventRadar('CLIC_INSTAGRAM', 'Hizo clic en Instagram desde el footer')}
-              className="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full border border-[#E8D9AD]/50 bg-white/[0.04] text-[#F9F7F5] hover:bg-[#E8D9AD] hover:text-[#21242E] hover:border-[#E8D9AD] transition-all duration-300 text-sm font-medium tracking-[0.12em]"
+              className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full border border-[#E8D9AD]/50 bg-white/[0.04] text-[#F9F7F5] hover:bg-[#E8D9AD] hover:text-[#21242E] hover:border-[#E8D9AD] transition-all duration-300 text-sm font-medium tracking-[0.1em]"
               aria-label="Instagram Arienzo Living"
             >
               <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24">
@@ -1197,9 +1340,10 @@ export default function ArienzoLandingPremium() {
             </a>
           </div>
 
-          <div className="text-xs md:text-sm font-medium text-neutral-400 text-center md:text-right order-3 md:order-3">
-            © {new Date().getFullYear()} Todos los derechos reservados.
-          </div>
+        </div>
+
+        <div className="border-t border-white/10 bg-black/25 py-5 px-6 text-center text-xs md:text-sm font-medium text-neutral-400">
+          © {new Date().getFullYear()} Arienzo Living · Konkeri. Todos los derechos reservados.
         </div>
       </footer>
 
