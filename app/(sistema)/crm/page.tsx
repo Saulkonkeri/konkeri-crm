@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import ModalRespuestaRapida from './ModalRespuestaRapida';
 
 interface Cliente {
   id: string;
@@ -216,7 +217,8 @@ export default function CRMPage() {
   const [busquedaLlamada, setBusquedaLlamada] = useState('');
   const [mostrarOpcionesLlamada, setMostrarOpcionesLlamada] = useState(false);
 
-  const [plantillaMensaje, setPlantillaMensaje] = useState("Hola {nombre}, le saluda Saúl Intriago de Arienzo Living. Recibí su solicitud de información y le comparto el brochure del proyecto. ¿A qué hora le viene bien que conversemos unos minutos?");
+  const [modalRespuestaModo, setModalRespuestaModo] = useState<'mensajes' | 'cotizacion' | null>(null);
+  const [plantillaMensaje, setPlantillaMensaje] = useState("Hola {nombre}, ¿qué tal? Soy Saúl, de Arienzo Living en Barbasquillo, Manta. Vi que le interesó el proyecto. Cuénteme, ¿ya conoce la zona o sería su primera vez viendo algo por acá?");
   const [plantillaCampana, setPlantillaCampana] = useState("Hola {nombre}, le escribo de Arienzo Living. Hoy lanzamos un beneficio especial para elegir las mejores unidades. ¿Le gustaría que le envíe el inventario actualizado?");
 
   const [activandoVIP, setActivandoVIP] = useState(false);
@@ -412,7 +414,7 @@ export default function CRMPage() {
     if (!notas) return null;
     const lineas = notas.split('\n');
     for (const linea of lineas) {
-      if (linea.includes('Correo Enviado') || linea.includes('📧 Correo')) {
+      if (linea.includes('Correo Enviado') || linea.includes('📧 Correo') || linea.includes('📧 Email')) {
         const dateMatch = linea.match(/\[(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
         if (dateMatch) {
           const day = parseInt(dateMatch[1], 10);
@@ -1421,12 +1423,34 @@ export default function CRMPage() {
               </div>
 
               <div className="bg-white p-4 rounded-xl border border-neutral-200/60 shadow-sm space-y-3">
-                <p className="text-[10px] font-bold text-[#415364]/60 uppercase tracking-widest border-b border-neutral-100 pb-2">Acciones de Contacto Rápidas</p>
+                <p className="text-[10px] font-bold text-[#415364]/60 uppercase tracking-widest border-b border-neutral-100 pb-2">
+                  Acciones de Contacto Rápidas
+                </p>
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => abrirWhatsApp(clienteSeleccionado, 'bienvenida')} className="flex flex-col items-center justify-center gap-1 bg-[#25D366] text-white py-2.5 rounded-xl shadow-sm hover:-translate-y-0.5 transition-transform"><span className="text-[11px] font-bold uppercase tracking-wider">Welcome</span></button>
-                  <button onClick={() => abrirWhatsApp(clienteSeleccionado, 'campana')} className="flex flex-col items-center justify-center gap-1 bg-[#128C7E] text-white py-2.5 rounded-xl shadow-sm hover:-translate-y-0.5 transition-transform"><span className="text-[11px] font-bold uppercase tracking-wider">Campaña</span></button>
-                  <button onClick={() => abrirWhatsApp(clienteSeleccionado, 'libre')} className="flex flex-col items-center justify-center gap-1 bg-white text-[#415364] border border-[#415364]/20 py-2.5 rounded-xl shadow-sm hover:bg-[#dce3eb]/30 transition-colors"><span className="text-[11px] font-bold uppercase tracking-wider">Chat Libre</span></button>
-                  <button onClick={() => abrirCorreo(clienteSeleccionado)} className="flex flex-col items-center justify-center gap-1 bg-[#415364] text-white py-2.5 rounded-xl shadow-sm hover:-translate-y-0.5 transition-transform"><span className="text-[11px] font-bold uppercase tracking-wider">Diseñar Correo</span></button>
+                  <button
+                    onClick={() => setModalRespuestaModo('mensajes')}
+                    className="flex flex-col items-center justify-center gap-1 bg-[#25D366] text-white py-2.5 rounded-xl shadow-sm hover:-translate-y-0.5 transition-transform"
+                  >
+                    <span className="text-[11px] font-bold uppercase tracking-wider">Mensajes / Bienvenida</span>
+                  </button>
+                  <button
+                    onClick={() => setModalRespuestaModo('cotizacion')}
+                    className="flex flex-col items-center justify-center gap-1 bg-[#964B36] text-white py-2.5 rounded-xl shadow-sm hover:-translate-y-0.5 transition-transform"
+                  >
+                    <span className="text-[11px] font-bold uppercase tracking-wider">Cotizar Modelo</span>
+                  </button>
+                  <button
+                    onClick={() => abrirWhatsApp(clienteSeleccionado, 'libre')}
+                    className="flex flex-col items-center justify-center gap-1 bg-white text-[#415364] border border-[#415364]/20 py-2.5 rounded-xl shadow-sm hover:bg-[#dce3eb]/30 transition-colors"
+                  >
+                    <span className="text-[11px] font-bold uppercase tracking-wider">Chat Libre</span>
+                  </button>
+                  <button
+                    onClick={() => abrirCorreo(clienteSeleccionado)}
+                    className="flex flex-col items-center justify-center gap-1 bg-[#415364] text-white py-2.5 rounded-xl shadow-sm hover:-translate-y-0.5 transition-transform"
+                  >
+                    <span className="text-[11px] font-bold uppercase tracking-wider">Diseñar Correo</span>
+                  </button>
                 </div>
               </div>
 
@@ -1883,6 +1907,42 @@ export default function CRMPage() {
           </div>
         );
       })()}
+
+      {/* PANTALLA FLOTANTE: MENSAJES RÁPIDOS Y COTIZACIÓN POR MODELO */}
+      {modalRespuestaModo && clienteSeleccionado && (
+        <ModalRespuestaRapida
+          cliente={clienteSeleccionado}
+          modoInicial={modalRespuestaModo}
+          plantillaBienvenida={plantillaMensaje}
+          plantillaCampana={plantillaCampana}
+          nombreRemitente={nombreRemitente}
+          cargoRemitente={cargoRemitente}
+          onClose={() => setModalRespuestaModo(null)}
+          onActividadRegistrada={(clienteId, nuevaNota, canal) => {
+            setClientes((prev) =>
+              prev.map((c) =>
+                c.id === clienteId
+                  ? {
+                      ...c,
+                      notas: nuevaNota,
+                      registro_llamadas: [...(c.registro_llamadas || []), { tipo_contacto: canal }],
+                    }
+                  : c
+              )
+            );
+            setClienteSeleccionado((prev) =>
+              prev && prev.id === clienteId
+                ? {
+                    ...prev,
+                    notas: nuevaNota,
+                    registro_llamadas: [...(prev.registro_llamadas || []), { tipo_contacto: canal }],
+                  }
+                : prev
+            );
+            cargarBitacoraRango();
+          }}
+        />
+      )}
     </div>
   );
 }
