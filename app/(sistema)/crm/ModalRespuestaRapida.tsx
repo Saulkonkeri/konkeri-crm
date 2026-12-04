@@ -6,87 +6,98 @@ import { supabase } from '@/lib/supabase';
 export interface ModeloArienzoCRM {
   id: string;
   area: string;
+  areaNum: number;
   dorms: number;
   banos: string;
   extras: string;
-  precioDesde: string;
   imagen: string;
-  agotado?: boolean;
 }
 
-// === TUS 8 MODELOS REALES (puedes fijar aquí los precios "desde" de cada uno) ===
+interface PropiedadInventario {
+  id: string;
+  unidad?: string;
+  numero?: string;
+  piso?: string | number;
+  categoria?: string;
+  tipo?: string;
+  tipologia?: string;
+  area_total?: number | string;
+  precio?: number | string;
+  vista?: string;
+  estado?: string;
+}
+
 const MODELOS_ARIENZO: ModeloArienzoCRM[] = [
   {
     id: 'm1',
     area: '69.43 m²',
+    areaNum: 69.43,
     dorms: 1,
     banos: '1.5 Baños',
     extras: 'Terraza y Lavandería',
-    precioDesde: '129000',
     imagen: 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/planos%20para%20landing/1D_%2069,43m2.png',
   },
   {
     id: 'm2',
     area: '86.78 m²',
+    areaNum: 86.78,
     dorms: 1,
     banos: '1.5 Baños',
     extras: 'Terraza y Lavandería',
-    precioDesde: '',
     imagen: 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/planos%20para%20landing/1D_86,78m2.png',
   },
   {
     id: 'm3',
     area: '100.02 m²',
+    areaNum: 100.02,
     dorms: 2,
     banos: '2 Baños',
     extras: 'Terraza y Lavandería',
-    precioDesde: '',
     imagen: 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/planos%20para%20landing/2D_100.2m2.png',
   },
   {
     id: 'm4',
     area: '106.65 m²',
+    areaNum: 106.65,
     dorms: 2,
     banos: '2.5 Baños',
     extras: 'Terraza y Lavandería',
-    precioDesde: '',
     imagen: 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/planos%20para%20landing/2D_106,65m2.png',
   },
   {
     id: 'm5',
     area: '121.61 m²',
+    areaNum: 121.61,
     dorms: 2,
     banos: '2.5 Baños',
     extras: 'Terraza y Lavandería',
-    precioDesde: '',
     imagen: 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/planos%20para%20landing/2D_121,61m2.png',
-    agotado: true,
   },
   {
     id: 'm6',
     area: '129.42 m²',
+    areaNum: 129.42,
     dorms: 2,
     banos: '2.5 Baños',
     extras: 'Terraza y Lavandería',
-    precioDesde: '',
     imagen: 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/planos%20para%20landing/2d_129,42m2.png',
   },
   {
     id: 'm7',
     area: '150.14 m²',
+    areaNum: 150.14,
     dorms: 3,
     banos: '3.5 Baños',
     extras: 'Terraza y Lavandería',
-    precioDesde: '',
     imagen: 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/planos%20para%20landing/3D_150,14m2.png',
   },
   {
     id: 'm8',
     area: '158.77 m²',
+    areaNum: 158.77,
     dorms: 3,
     banos: '3.5 Baños',
     extras: 'Terraza y Lavandería',
-    precioDesde: '',
     imagen: 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/planos%20para%20landing/3D_158,77m2.png',
   },
 ];
@@ -96,6 +107,7 @@ const WHATSAPP_ARIENZO = '593959520325';
 const LOGO_BLANCO = 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-blanco.svg';
 
 type TipoMensajeRapido = 'bienvenida' | 'precios' | 'agendar' | 'campana';
+type TipoListaPrecio = 'lista1' | 'lista0';
 
 interface ClienteBasico {
   id: string;
@@ -120,22 +132,67 @@ interface ModalRespuestaRapidaProps {
   onActividadRegistrada: (clienteId: string, nuevaNota: string, canal: 'WhatsApp' | 'Email') => void;
 }
 
-const formatearPrecioUSD = (valor: string) => {
-  const limpio = valor.replace(/\D/g, '');
-  if (!limpio) return '';
-  return `$${Number(limpio).toLocaleString('es-EC')}`;
+const formatearPrecioUSD = (valor: string | number) => {
+  const num = typeof valor === 'number' ? Math.round(valor) : Number(String(valor).replace(/\D/g, ''));
+  if (!num || Number.isNaN(num)) return '';
+  return `$${num.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+};
+
+const limpiarEstado = (estado?: string) =>
+  String(estado || '').replace(/['"]/g, '').toLowerCase().trim();
+
+const esLocalComercial = (prop: PropiedadInventario) => {
+  const unidadStr = String(prop.unidad || prop.numero || '').toUpperCase().trim();
+  const categoriaStr = String(prop.categoria || '').toUpperCase().trim();
+  const tipologiaStr = String(prop.tipologia || '').toUpperCase().trim();
+  const tipoStr = String(prop.tipo || '').toUpperCase().trim();
+
+  return (
+    categoriaStr === 'COMERCIO' ||
+    categoriaStr === 'COMERCIAL' ||
+    tipoStr === 'LOCAL' ||
+    tipologiaStr === 'LOCAL' ||
+    unidadStr.startsWith('PB') ||
+    unidadStr.startsWith('LOCAL')
+  );
+};
+
+const obtenerNombreUnidad = (prop: PropiedadInventario) =>
+  String(prop.unidad || prop.numero || '').replace(/unidad/gi, '').replace(/u\./gi, '').trim();
+
+const obtenerPisoUnidad = (prop: PropiedadInventario) => {
+  if (prop.piso) return `Piso ${prop.piso}`;
+  const nombre = obtenerNombreUnidad(prop);
+  const primerDigito = nombre.charAt(0);
+  return /^\d$/.test(primerDigito) ? `Piso ${primerDigito}` : '';
+};
+
+const asociarModeloPorArea = (areaTotal?: number | string): string | null => {
+  const area = Number(String(areaTotal || '').replace(',', '.'));
+  if (!area || Number.isNaN(area)) return null;
+
+  let mejorId: string | null = null;
+  let menorDiferencia = Infinity;
+
+  for (const mod of MODELOS_ARIENZO) {
+    const diff = Math.abs(area - mod.areaNum);
+    if (diff < menorDiferencia) {
+      menorDiferencia = diff;
+      mejorId = mod.id;
+    }
+  }
+
+  return menorDiferencia <= 2.5 ? mejorId : null;
 };
 
 const detectarModeloInicial = (cliente: ClienteBasico): string => {
   const textoOrigen = `${cliente.campana || ''} ${cliente.tipologia_interes || ''}`.toLowerCase();
 
-  // 1. Si vino desde un botón de plano en la landing (ej: "Distribución de 106.65m²")
   for (const mod of MODELOS_ARIENZO) {
     const numeroArea = mod.area.replace(' m²', '').trim();
     if (textoOrigen.includes(numeroArea)) return mod.id;
   }
 
-  // 2. Respaldo por tipología de interés
   if (textoOrigen.includes('3 dorm')) return 'm7';
   if (textoOrigen.includes('2 dorm')) return 'm3';
   return 'm1';
@@ -154,13 +211,12 @@ export default function ModalRespuestaRapida({
   const [modo, setModo] = useState<'mensajes' | 'cotizacion'>(modoInicial);
   const [tipoMensaje, setTipoMensaje] = useState<TipoMensajeRapido>('bienvenida');
   const [modeloId, setModeloId] = useState<string>(() => detectarModeloInicial(cliente));
-  const [preciosPorModelo, setPreciosPorModelo] = useState<Record<string, string>>(() => {
-    const base: Record<string, string> = {};
-    MODELOS_ARIENZO.forEach((m) => {
-      base[m.id] = m.precioDesde;
-    });
-    return base;
-  });
+  const [listaPrecio, setListaPrecio] = useState<TipoListaPrecio>('lista1');
+  const [unidadSeleccionadaId, setUnidadSeleccionadaId] = useState<string | null>(null);
+  const [precioEditado, setPrecioEditado] = useState<string>('');
+
+  const [propiedades, setPropiedades] = useState<PropiedadInventario[]>([]);
+  const [cargandoInventario, setCargandoInventario] = useState<boolean>(true);
 
   const [textoWhatsApp, setTextoWhatsApp] = useState('');
   const [asuntoCorreo, setAsuntoCorreo] = useState('');
@@ -175,29 +231,112 @@ export default function ModalRespuestaRapida({
     [modeloId]
   );
 
-  // Cargar precios guardados en el navegador
+  // Leer inventario en tiempo real desde Supabase
   useEffect(() => {
-    try {
-      const guardados = localStorage.getItem('arienzo_precios_modelos_crm');
-      if (guardados) {
-        const parsed = JSON.parse(guardados);
-        setPreciosPorModelo((prev) => ({ ...prev, ...parsed }));
+    let activo = true;
+    const cargarInventario = async () => {
+      setCargandoInventario(true);
+      try {
+        const { data, error } = await supabase.from('propiedades').select('*');
+        if (!error && data && activo) {
+          setPropiedades(data as PropiedadInventario[]);
+        }
+      } catch (err) {
+        console.error('Error cargando inventario en modal CRM:', err);
+      } finally {
+        if (activo) setCargandoInventario(false);
       }
-    } catch {}
+    };
+    cargarInventario();
+    return () => {
+      activo = false;
+    };
   }, []);
 
-  const actualizarPrecioModelo = (id: string, valor: string) => {
-    const soloNumeros = valor.replace(/\D/g, '');
-    setPreciosPorModelo((prev) => {
-      const next = { ...prev, [id]: soloNumeros };
-      try {
-        localStorage.setItem('arienzo_precios_modelos_crm', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+  const calcularPrecioLista = (precioBase?: number | string) => {
+    const base = Number(precioBase || 0);
+    if (!base) return 0;
+    return listaPrecio === 'lista0' ? Math.round(base * 0.95) : Math.round(base);
   };
 
-  // Construir textos automáticamente cuando cambia modo, plantilla o modelo
+  // Agrupar departamentos disponibles y precio mínimo por modelo
+  const resumenPorModelo = useMemo(() => {
+    const mapa: Record<
+      string,
+      { disponibles: PropiedadInventario[]; totalUnidades: number; precioMinBase: number | null }
+    > = {};
+
+    MODELOS_ARIENZO.forEach((m) => {
+      mapa[m.id] = { disponibles: [], totalUnidades: 0, precioMinBase: null };
+    });
+
+    propiedades.forEach((prop) => {
+      if (esLocalComercial(prop)) return;
+      const idModelo = asociarModeloPorArea(prop.area_total);
+      if (!idModelo || !mapa[idModelo]) return;
+
+      mapa[idModelo].totalUnidades += 1;
+
+      if (limpiarEstado(prop.estado) === 'disponible') {
+        mapa[idModelo].disponibles.push(prop);
+        const precioNum = Number(prop.precio || 0);
+        if (precioNum > 0) {
+          if (mapa[idModelo].precioMinBase === null || precioNum < mapa[idModelo].precioMinBase) {
+            mapa[idModelo].precioMinBase = precioNum;
+          }
+        }
+      }
+    });
+
+    // Ordenar disponibles de menor a mayor precio
+    Object.keys(mapa).forEach((key) => {
+      mapa[key].disponibles.sort((a, b) => Number(a.precio || 0) - Number(b.precio || 0));
+    });
+
+    return mapa;
+  }, [propiedades]);
+
+  const infoModeloActivo = resumenPorModelo[modeloActivo.id] || {
+    disponibles: [],
+    totalUnidades: 0,
+    precioMinBase: null,
+  };
+
+  const modeloAgotado = !cargandoInventario && infoModeloActivo.totalUnidades > 0 && infoModeloActivo.disponibles.length === 0;
+
+  // Sincronizar precio automático cuando cambia modelo, lista o inventario
+  useEffect(() => {
+    setUnidadSeleccionadaId(null);
+    if (infoModeloActivo.precioMinBase) {
+      setPrecioEditado(String(calcularPrecioLista(infoModeloActivo.precioMinBase)));
+    } else {
+      setPrecioEditado('');
+    }
+  }, [modeloActivo.id, listaPrecio, infoModeloActivo.precioMinBase]);
+
+  const seleccionarUnidadEspecifica = (prop: PropiedadInventario) => {
+    if (unidadSeleccionadaId === prop.id) {
+      setUnidadSeleccionadaId(null);
+      if (infoModeloActivo.precioMinBase) {
+        setPrecioEditado(String(calcularPrecioLista(infoModeloActivo.precioMinBase)));
+      }
+      setNotaExtraCorreo('');
+      return;
+    }
+
+    setUnidadSeleccionadaId(prop.id);
+    const precioUnidad = calcularPrecioLista(prop.precio);
+    if (precioUnidad > 0) setPrecioEditado(String(precioUnidad));
+
+    const nom = obtenerNombreUnidad(prop);
+    const piso = obtenerPisoUnidad(prop);
+    const vistaTxt = prop.vista ? ` con vista a ${prop.vista}` : '';
+    setNotaExtraCorreo(
+      `Esta referencia corresponde específicamente a la Unidad ${nom} (${piso}${vistaTxt}), disponible al día de hoy.`
+    );
+  };
+
+  // Construir textos automáticamente cuando cambia modo, plantilla, modelo o precio
   useEffect(() => {
     setCorreoEnviadoOk(false);
 
@@ -224,19 +363,35 @@ export default function ModalRespuestaRapida({
         setNotaExtraCorreo('');
       }
     } else {
-      const precioFormateado = formatearPrecioUSD(preciosPorModelo[modeloActivo.id] || '');
+      const precioFormateado = formatearPrecioUSD(precioEditado);
       const textoPrecio = precioFormateado || '[INGRESAR PRECIO]';
       const labelDorms = modeloActivo.dorms === 1 ? '1 dormitorio' : `${modeloActivo.dorms} dormitorios`;
       const puenteCorreo = cliente.email
         ? 'También le dejé el plano de este modelo en su correo por si prefiere verlo con más calma. '
         : '';
 
+      const unidadPuntual = infoModeloActivo.disponibles.find((u) => u.id === unidadSeleccionadaId);
+      const frasePrecio = unidadPuntual
+        ? `en la Unidad ${obtenerNombreUnidad(unidadPuntual)} (${obtenerPisoUnidad(unidadPuntual)}) tiene un valor de ${textoPrecio}`
+        : `arranca desde ${textoPrecio}`;
+
       setTextoWhatsApp(
-        `Hola ${primerNombre}, ¿qué tal? Soy Saúl, de Arienzo Living en Barbasquillo, Manta. Le comparto el resumen del modelo de ${labelDorms} (${modeloActivo.area}): arranca desde ${textoPrecio} y, como entregamos en 26 meses, la entrada se difiere en cuotas durante la construcción (y el saldo contra entrega o con crédito).\n\n${puenteCorreo}¿Le gustaría revisar en qué pisos sigue disponible o prefiere que le arme una corrida con una cuota mensual aproximada?`
+        `Hola ${primerNombre}, ¿qué tal? Soy Saúl, de Arienzo Living en Barbasquillo, Manta. Le comparto el resumen del modelo de ${labelDorms} (${modeloActivo.area}): ${frasePrecio} y, como entregamos en 26 meses, la entrada se difiere en cuotas durante la construcción (y el saldo contra entrega o con crédito).\n\n${puenteCorreo}¿Le gustaría revisar en qué pisos sigue disponible o prefiere que le arme una corrida con una cuota mensual aproximada?`
       );
       setAsuntoCorreo(`Plano y referencia de inversión · Modelo ${modeloActivo.dorms}D (${modeloActivo.area}) | Arienzo Living`);
     }
-  }, [modo, tipoMensaje, modeloActivo, preciosPorModelo, primerNombre, plantillaBienvenida, plantillaCampana, cliente.email]);
+  }, [
+    modo,
+    tipoMensaje,
+    modeloActivo,
+    precioEditado,
+    unidadSeleccionadaId,
+    infoModeloActivo.disponibles,
+    primerNombre,
+    plantillaBienvenida,
+    plantillaCampana,
+    cliente.email,
+  ]);
 
   const generarHTMLCorreo = (): string => {
     const enlaceWA = `https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(
@@ -258,10 +413,15 @@ export default function ModalRespuestaRapida({
       </tr>
     `;
 
-    // === CORREO DE COTIZACIÓN POR MODELO (ESTRUCTURADO + PLANO) ===
     if (modo === 'cotizacion') {
-      const precioFormateado = formatearPrecioUSD(preciosPorModelo[modeloActivo.id] || '') || 'Consultar valor vigente';
+      const precioFormateado = formatearPrecioUSD(precioEditado) || 'Consultar valor vigente';
       const labelDorms = modeloActivo.dorms === 1 ? '1 Dormitorio' : `${modeloActivo.dorms} Dormitorios`;
+      const unidadPuntual = infoModeloActivo.disponibles.find((u) => u.id === unidadSeleccionadaId);
+      const etiquetaValor = unidadPuntual
+        ? `Valor Unidad ${obtenerNombreUnidad(unidadPuntual)} (${obtenerPisoUnidad(unidadPuntual)})`
+        : 'Valor Referencial en Planos';
+      const prefijoPrecio = unidadPuntual ? '' : 'Desde ';
+
       const notaAdicionalHTML = notaExtraCorreo.trim()
         ? `<p style="margin: 0 0 18px 0; color: #415364; font-size: 14px; line-height: 1.6; background-color: #F9F7F5; padding: 12px 16px; border-left: 3px solid #964B36; border-radius: 4px;">${notaExtraCorreo.replace(/\n/g, '<br/>')}</p>`
         : '';
@@ -296,8 +456,8 @@ export default function ModalRespuestaRapida({
                 </tr>
                 <tr>
                   <td style="padding:14px 18px; border-bottom:1px solid #EAE3DC;">
-                    <span style="font-size:11px; color:#964B36; font-weight:bold; text-transform:uppercase; letter-spacing:1px;">Valor Referencial en Planos</span><br/>
-                    <span style="font-size:18px; color:#964B36; font-weight:bold;">Desde ${precioFormateado} USD</span>
+                    <span style="font-size:11px; color:#964B36; font-weight:bold; text-transform:uppercase; letter-spacing:1px;">${etiquetaValor}</span><br/>
+                    <span style="font-size:18px; color:#964B36; font-weight:bold;">${prefijoPrecio}${precioFormateado} USD</span>
                   </td>
                 </tr>
                 <tr>
@@ -335,7 +495,6 @@ export default function ModalRespuestaRapida({
 </html>`;
     }
 
-    // === CORREO INSTITUCIONAL LIMPIO (BIENVENIDA / PRECIOS / AGENDAR — SIN PLANOS NI BROCHURE) ===
     const bloquesMensaje: Record<TipoMensajeRapido, { titulo: string; cuerpo: string; botonTexto: string; botonUrl: string }> = {
       bienvenida: {
         titulo: 'Gracias por su interés en Arienzo Living',
@@ -420,7 +579,7 @@ export default function ModalRespuestaRapida({
       return;
     }
     if (modo === 'cotizacion' && textoWhatsApp.includes('[INGRESAR PRECIO]')) {
-      alert('Por favor ingresa el precio "desde" del modelo antes de abrir WhatsApp.');
+      alert('Por favor ingresa el precio del modelo antes de abrir WhatsApp.');
       return;
     }
 
@@ -446,8 +605,8 @@ export default function ModalRespuestaRapida({
       alert('Este prospecto no tiene correo electrónico registrado.');
       return false;
     }
-    if (modo === 'cotizacion' && !preciosPorModelo[modeloActivo.id]) {
-      alert('Ingresa el precio "desde" de este modelo para incluirlo en el correo.');
+    if (modo === 'cotizacion' && !precioEditado) {
+      alert('Ingresa el precio de este modelo para incluirlo en el correo.');
       return false;
     }
     if (!saltarConfirmacion) {
@@ -500,7 +659,21 @@ export default function ModalRespuestaRapida({
     }
   };
 
-  const htmlPreview = useMemo(() => generarHTMLCorreo(), [modo, tipoMensaje, modeloActivo, preciosPorModelo, notaExtraCorreo, primerNombre, nombreRemitente, cargoRemitente]);
+  const htmlPreview = useMemo(
+    () => generarHTMLCorreo(),
+    [
+      modo,
+      tipoMensaje,
+      modeloActivo,
+      precioEditado,
+      unidadSeleccionadaId,
+      infoModeloActivo.disponibles,
+      notaExtraCorreo,
+      primerNombre,
+      nombreRemitente,
+      cargoRemitente,
+    ]
+  );
 
   return (
     <div
@@ -589,42 +762,120 @@ export default function ModalRespuestaRapida({
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className="md:col-span-6">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#415364]/70 mb-1">
-                  Seleccionar Modelo de Departamento
-                </label>
-                <select
-                  value={modeloId}
-                  onChange={(e) => setModeloId(e.target.value)}
-                  className="w-full bg-[#F9F7F5] border border-[#964B36]/40 rounded-xl px-3 py-2.5 text-xs font-bold text-[#21242E] outline-none focus:border-[#964B36]"
-                >
-                  {MODELOS_ARIENZO.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.dorms} Dorm. · {m.area} ({m.banos}){m.agotado ? ' — AGOTADO' : ''}
-                    </option>
-                  ))}
-                </select>
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div className="md:col-span-5">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#415364]/70 mb-1">
+                    Modelo de Departamento {cargandoInventario ? '(Sincronizando...)' : '(En vivo)'}
+                  </label>
+                  <select
+                    value={modeloId}
+                    onChange={(e) => setModeloId(e.target.value)}
+                    className="w-full bg-[#F9F7F5] border border-[#964B36]/40 rounded-xl px-3 py-2.5 text-xs font-bold text-[#21242E] outline-none focus:border-[#964B36]"
+                  >
+                    {MODELOS_ARIENZO.map((m) => {
+                      const res = resumenPorModelo[m.id];
+                      const dispCount = res ? res.disponibles.length : 0;
+                      const minPrecio = res?.precioMinBase ? calcularPrecioLista(res.precioMinBase) : null;
+                      const sufijo = cargandoInventario
+                        ? ''
+                        : dispCount === 0
+                          ? ' — AGOTADO'
+                          : ` — ${dispCount} disp. (${formatearPrecioUSD(minPrecio || 0)})`;
+
+                      return (
+                        <option key={m.id} value={m.id}>
+                          {m.dorms} Dorm. · {m.area} ({m.banos}){sufijo}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="md:col-span-4">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#415364]/70 mb-1">
+                    Lista de Precios
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 bg-[#dce3eb]/50 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setListaPrecio('lista1')}
+                      className={`py-1.5 rounded-lg text-[11px] font-bold transition-all ${
+                        listaPrecio === 'lista1'
+                          ? 'bg-[#21242E] text-white shadow-sm'
+                          : 'text-[#415364] hover:text-[#21242E]'
+                      }`}
+                    >
+                      Lista 1 (Base)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setListaPrecio('lista0')}
+                      className={`py-1.5 rounded-lg text-[11px] font-bold transition-all ${
+                        listaPrecio === 'lista0'
+                          ? 'bg-emerald-700 text-white shadow-sm'
+                          : 'text-[#415364] hover:text-emerald-800'
+                      }`}
+                    >
+                      Lista 0 (-5%)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="md:col-span-3">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#964B36] mb-1">
+                    Precio a Cotizar (USD)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder={cargandoInventario ? 'Cargando...' : 'Ej: 129535'}
+                    value={precioEditado}
+                    onChange={(e) => setPrecioEditado(e.target.value.replace(/\D/g, ''))}
+                    className="w-full bg-amber-50/70 border border-[#964B36]/40 rounded-xl px-3 py-2 text-xs font-bold text-[#21242E] outline-none focus:border-[#964B36]"
+                  />
+                </div>
               </div>
-              <div className="md:col-span-3">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#964B36] mb-1">
-                  Precio desde (USD) *
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ej: 185000"
-                  value={preciosPorModelo[modeloActivo.id] || ''}
-                  onChange={(e) => actualizarPrecioModelo(modeloActivo.id, e.target.value)}
-                  className="w-full bg-amber-50/70 border border-[#964B36]/40 rounded-xl px-3 py-2.5 text-xs font-bold text-[#21242E] outline-none focus:border-[#964B36]"
-                />
-              </div>
-              <div className="md:col-span-3 text-[10px] text-[#415364]/70 leading-snug">
-                {modeloActivo.agotado ? (
-                  <span className="inline-block bg-red-100 text-red-700 font-bold px-2.5 py-1.5 rounded-lg">
-                    ⚠️ Modelo marcado como Agotado
+
+              {/* TIRA DE UNIDADES DISPONIBLES EN VIVO */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {cargandoInventario ? (
+                  <span className="text-[10px] font-bold text-[#415364]/60 animate-pulse">
+                    Consultando disponibilidad en Inventario...
                   </span>
+                ) : modeloAgotado ? (
+                  <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2.5 py-1 rounded-lg">
+                    🔴 0 unidades disponibles de este modelo en tu inventario
+                  </span>
+                ) : infoModeloActivo.disponibles.length > 0 ? (
+                  <>
+                    <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider mr-1">
+                      🟢 Disponibles ({infoModeloActivo.disponibles.length}):
+                    </span>
+                    {infoModeloActivo.disponibles.map((u) => {
+                      const activa = unidadSeleccionadaId === u.id;
+                      const pUnidad = calcularPrecioLista(u.precio);
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => seleccionarUnidadEspecifica(u)}
+                          title="Clic para cotizar esta unidad puntual (vuelve a hacer clic para volver a 'Desde')"
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-all ${
+                            activa
+                              ? 'bg-[#964B36] text-white border-[#964B36] shadow-sm'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                          }`}
+                        >
+                          U.{obtenerNombreUnidad(u)} ({obtenerPisoUnidad(u)}
+                          {u.vista ? ` · ${u.vista}` : ''}) · {formatearPrecioUSD(pUnidad)}
+                        </button>
+                      );
+                    })}
+                  </>
                 ) : (
-                  <span>El precio se guarda automáticamente para este modelo.</span>
+                  <span className="text-[10px] font-medium text-[#415364]/60">
+                    No se encontraron unidades con área cercana a {modeloActivo.area} en inventario.
+                  </span>
                 )}
               </div>
             </div>
