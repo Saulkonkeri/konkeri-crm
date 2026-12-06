@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import Script from 'next/script';
 import PopupVallaQR from './PopupVallaQR';
+import IntroArienzo from './IntroArienzo';
 
 const WHATSAPP_ARIENZO = '593959520325';
 const INSTAGRAM_ARIENZO = 'https://instagram.com/arienzoliving';
@@ -1487,6 +1488,7 @@ export default function ArienzoLandingPremium() {
         </div>
       </footer>
 
+      <IntroArienzo />
       <PopupVallaQR />
 
     </div>
