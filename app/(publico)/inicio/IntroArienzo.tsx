@@ -10,7 +10,6 @@ export default function IntroArienzo() {
   const [subiendo, setSubiendo] = useState(false);
 
   useEffect(() => {
-    // Se muestra una sola vez por visita para no repetirse al recargar
     if (sessionStorage.getItem('arienzo_intro_visto')) {
       setVisible(false);
       return;
@@ -19,16 +18,14 @@ export default function IntroArienzo() {
     sessionStorage.setItem('arienzo_intro_visto', '1');
     document.body.style.overflow = 'hidden';
 
-    // Sube la cortina apenas termina el barrido del logo
     const tSubir = setTimeout(() => {
       setSubiendo(true);
       document.body.style.overflow = '';
-    }, 1500);
+    }, 1350);
 
-    // Retira el componente cuando la cortina sale de pantalla
     const tCerrar = setTimeout(() => {
       setVisible(false);
-    }, 2400);
+    }, 2250);
 
     return () => {
       clearTimeout(tSubir);
@@ -48,53 +45,88 @@ export default function IntroArienzo() {
     >
       <style>{`
         @keyframes arienzoLogoBase {
-          0% { opacity: 0; transform: scale(0.98); }
-          100% { opacity: 0.24; transform: scale(1); }
+          0% {
+            opacity: 0;
+            transform: scale(0.985);
+          }
+          100% {
+            opacity: 0.16;
+            transform: scale(1);
+          }
         }
-        @keyframes arienzoLogoBarrido {
-          0% { clip-path: inset(0 100% 0 0); opacity: 0.85; }
-          100% { clip-path: inset(0 0% 0 0); opacity: 1; }
+
+        @keyframes arienzoBarridoSuave {
+          0% {
+            -webkit-mask-position: 100% 0%;
+            mask-position: 100% 0%;
+          }
+          100% {
+            -webkit-mask-position: 0% 0%;
+            mask-position: 0% 0%;
+          }
         }
+
         .arienzo-intro-base {
+          opacity: 0;
           animation: arienzoLogoBase 0.4s ease-out forwards;
         }
+
         .arienzo-intro-fill {
-          clip-path: inset(0 100% 0 0);
-          animation: arienzoLogoBarrido 1.15s cubic-bezier(0.65, 0, 0.35, 1) 0.2s forwards;
+          -webkit-mask-image: linear-gradient(
+            100deg,
+            rgba(0, 0, 0, 1) 0%,
+            rgba(0, 0, 0, 1) 34%,
+            rgba(0, 0, 0, 0) 56%,
+            rgba(0, 0, 0, 0) 100%
+          );
+          mask-image: linear-gradient(
+            100deg,
+            rgba(0, 0, 0, 1) 0%,
+            rgba(0, 0, 0, 1) 34%,
+            rgba(0, 0, 0, 0) 56%,
+            rgba(0, 0, 0, 0) 100%
+          );
+          -webkit-mask-size: 300% 100%;
+          mask-size: 300% 100%;
+          -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+          -webkit-mask-position: 100% 0%;
+          mask-position: 100% 0%;
+          animation: arienzoBarridoSuave 1.15s cubic-bezier(0.45, 0, 0.25, 1) 0.12s forwards;
         }
       `}</style>
 
-      {/* Fondo terracota de Arienzo */}
-      <div className="absolute inset-0 bg-gradient-to-br from-[#87412e] via-[#964B36] to-[#a3533d]" />
+      {/* Degradado terracota envolvente y luz central suave */}
+      <div className="absolute inset-0 bg-gradient-to-br from-[#7e3a27] via-[#964B36] to-[#a85740]" />
       <div
-        className="absolute inset-0 opacity-30 pointer-events-none"
+        className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at center, rgba(243,230,190,0.22) 0%, rgba(150,75,54,0) 65%)',
+            'radial-gradient(ellipse at center, rgba(243,230,190,0.16) 0%, rgba(150,75,54,0) 62%)',
         }}
       />
 
-      {/* Logo dorado arena con barrido luminoso de izquierda a derecha */}
+      {/* Logo dorado arena más grande con aparición en degradado limpio */}
       <div
-        className={`relative z-10 w-[230px] sm:w-[290px] md:w-[350px] px-4 transition-all duration-700 ease-out ${
-          subiendo ? 'opacity-0 -translate-y-4 scale-[0.98]' : 'opacity-100 translate-y-0 scale-100'
+        className={`relative z-10 w-[280px] sm:w-[380px] md:w-[460px] lg:w-[500px] px-4 transition-all duration-700 ease-out ${
+          subiendo ? 'opacity-0 -translate-y-4 scale-[0.99]' : 'opacity-100 translate-y-0 scale-100'
         }`}
       >
         <div className="relative w-full">
-          {/* Capa 1: silueta sutil */}
+          {/* Capa 1: silueta sutil del logo */}
           <img
             src={LOGO_ARIENZO_DORADO}
             alt="Arienzo Living"
-            className="arienzo-intro-base w-full h-auto object-contain select-none"
+            className="arienzo-intro-base block w-full h-auto object-contain select-none"
             loading="eager"
             decoding="sync"
           />
 
-          {/* Capa 2: relleno dorado arena barriendo de izquierda a derecha */}
+          {/* Capa 2: logo dorado arena apareciendo con degradado suave sin bordes rectos */}
           <img
             src={LOGO_ARIENZO_DORADO}
             alt=""
-            className="arienzo-intro-fill absolute inset-0 w-full h-full object-contain select-none drop-shadow-[0_4px_24px_rgba(243,230,190,0.35)]"
+            className="arienzo-intro-fill absolute inset-0 block w-full h-full object-contain select-none"
             loading="eager"
             decoding="sync"
           />
