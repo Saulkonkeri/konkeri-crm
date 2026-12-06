@@ -48,6 +48,7 @@ export default function ArienzoLandingPremium() {
   const [mostrarWhatsappInferior, setMostrarWhatsappInferior] = useState(false);
 
   const carruselRef = useRef<HTMLDivElement>(null);
+  const amenidadesRef = useRef<HTMLElement>(null);
   const [modeloActivo, setModeloActivo] = useState(modelosArienzo[0]);
 
   const [formData, setFormData] = useState({ nombres: '', telefono: '', email: '', ciudad: '', modeloCotizado: '' });
@@ -116,10 +117,14 @@ export default function ArienzoLandingPremium() {
         const y = window.scrollY;
         setScrolled(y > 50);
 
+        if (amenidadesRef.current) {
+          const rect = amenidadesRef.current.getBoundingClientRect();
+          setMostrarWhatsappInferior(rect.top <= window.innerHeight * 0.85);
+        }
+
         const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
         if (maxScroll > 0) {
           const scrolledPercentage = (y / maxScroll) * 100;
-          setMostrarWhatsappInferior(scrolledPercentage >= 50);
 
           if (scrolledPercentage >= 50 && !sessionStorage.getItem('scroll_50')) {
             if ((window as any).fbq) (window as any).fbq('trackCustom', 'SCROLL_50');
@@ -458,14 +463,14 @@ export default function ArienzoLandingPremium() {
         <div className="relative z-10 text-center px-4 sm:px-6 w-full max-w-5xl mx-auto pt-10 sm:pt-12">
           <div className="mb-5 sm:mb-7 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
             <span
-              className="text-sm sm:text-base md:text-[17px] font-bold tracking-[0.2em] sm:tracking-[0.24em] text-[#F3E6BE] uppercase [text-shadow:0_2px_16px_rgba(0,0,0,0.98),0_1px_4px_rgba(0,0,0,1)]"
+              className="text-[15px] sm:text-lg md:text-[19px] font-bold tracking-[0.2em] sm:tracking-[0.24em] text-[#F3E6BE] uppercase [text-shadow:0_2px_16px_rgba(0,0,0,0.98),0_1px_4px_rgba(0,0,0,1)]"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
               PREVENTA
             </span>
-            <span className="text-[#F3E6BE] font-bold text-sm sm:text-base [text-shadow:0_2px_12px_rgba(0,0,0,0.95)]">·</span>
+            <span className="text-[#F3E6BE] font-bold text-base sm:text-lg [text-shadow:0_2px_12px_rgba(0,0,0,0.95)]">·</span>
             <span
-              className="text-xs sm:text-sm md:text-[15px] font-semibold tracking-[0.18em] sm:tracking-[0.22em] text-white uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.95),0_1px_4px_rgba(0,0,0,0.98)]"
+              className="text-sm sm:text-base md:text-[17px] font-semibold tracking-[0.18em] sm:tracking-[0.22em] text-white uppercase [text-shadow:0_2px_14px_rgba(0,0,0,0.95),0_1px_4px_rgba(0,0,0,0.98)]"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
               BARBASQUILLO, MANTA
@@ -473,7 +478,7 @@ export default function ArienzoLandingPremium() {
           </div>
           
           <h1
-            className="text-[2.1rem] sm:text-5xl md:text-[3.55rem] lg:text-[3.9rem] font-semibold text-white leading-[1.1] mb-6 sm:mb-7 tracking-[-0.02em] [text-shadow:0_4px_24px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.95)] max-w-4xl mx-auto"
+            className="text-[2.35rem] sm:text-[3.35rem] md:text-[3.95rem] lg:text-[4.35rem] font-semibold text-white leading-[1.08] mb-6 sm:mb-7 tracking-[-0.02em] [text-shadow:0_4px_24px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.95)] max-w-4xl mx-auto"
             style={{ fontFamily: "'Outfit', sans-serif" }}
           >
             Exclusividad, lujo <br />
@@ -481,7 +486,7 @@ export default function ArienzoLandingPremium() {
           </h1>
           
           <div className="mb-8 sm:mb-10 md:mb-12 flex flex-col items-center">
-            <p className="text-lg sm:text-2xl md:text-[26px] text-white font-semibold tracking-wide [text-shadow:0_3px_18px_rgba(0,0,0,0.88),0_1px_4px_rgba(0,0,0,0.98)]">
+            <p className="text-[1.25rem] sm:text-[1.65rem] md:text-[29px] text-white font-semibold tracking-wide [text-shadow:0_3px_18px_rgba(0,0,0,0.88),0_1px_4px_rgba(0,0,0,0.98)]">
               22 departamentos <span className="text-[#F3E6BE]/85 font-normal mx-1.5 sm:mx-2">|</span> <span className="text-[#F3E6BE] font-bold">Desde $129.000</span>
             </p>
           </div>
@@ -592,8 +597,8 @@ export default function ArienzoLandingPremium() {
         </div>
       </div>
 
-      {/* 3. AMENIDADES */}
-      <section className="py-16 sm:py-20 md:py-28 px-4 sm:px-6 bg-white border-y border-[#EAE3DC] relative overflow-hidden">
+      {/* 3. AMENIDADES (AQUÍ EMPIEZA A APARECER EL BOTÓN FLOTANTE DE WHATSAPP) */}
+      <section ref={amenidadesRef} className="py-16 sm:py-20 md:py-28 px-4 sm:px-6 bg-white border-y border-[#EAE3DC] relative overflow-hidden">
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="text-center mb-12 sm:mb-16 md:mb-20">
             <span
@@ -1369,7 +1374,7 @@ export default function ArienzoLandingPremium() {
         </div>
       )}
 
-      {/* BOTÓN WHATSAPP FLOTANTE CON FOTO DE ASESORA (BUSTO EN CÍRCULO, MÁS GRANDE Y VISIBLE) */}
+      {/* BOTÓN WHATSAPP FLOTANTE CON FOTO DE ASESORA (APARECE DESDE AMENIDADES) */}
       <a
         href={`https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent('Hola, estoy viendo la página de Arienzo Living y me gustaría conversar con un asesor.')}`}
         target="_blank"
