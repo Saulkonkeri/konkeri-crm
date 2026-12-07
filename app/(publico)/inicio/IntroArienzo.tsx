@@ -18,15 +18,15 @@ export default function IntroArienzo() {
     sessionStorage.setItem('arienzo_intro_visto', '1');
     document.body.style.overflow = 'hidden';
 
-    // El barrido de las letras corre un poco más lento y luego sube el telón al mismo ritmo
+    // Menos espera estática al terminar el barrido: sube apenas se completa el trazo
     const tSubir = setTimeout(() => {
       setSubiendo(true);
       document.body.style.overflow = '';
-    }, 1850);
+    }, 2150);
 
     const tCerrar = setTimeout(() => {
       setVisible(false);
-    }, 2750);
+    }, 3050);
 
     return () => {
       clearTimeout(tSubir);
