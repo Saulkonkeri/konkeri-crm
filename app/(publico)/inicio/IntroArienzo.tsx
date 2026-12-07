@@ -18,15 +18,15 @@ export default function IntroArienzo() {
     sessionStorage.setItem('arienzo_intro_visto', '1');
     document.body.style.overflow = 'hidden';
 
-    // Menos espera estática al terminar el barrido: sube apenas se completa el trazo
+    // El barrido termina ~1770ms: sube casi de inmediato sin quedarse largo rato fijo
     const tSubir = setTimeout(() => {
       setSubiendo(true);
       document.body.style.overflow = '';
-    }, 2150);
+    }, 1820);
 
     const tCerrar = setTimeout(() => {
       setVisible(false);
-    }, 3050);
+    }, 2720);
 
     return () => {
       clearTimeout(tSubir);
