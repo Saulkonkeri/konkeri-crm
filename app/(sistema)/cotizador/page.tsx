@@ -109,7 +109,6 @@ export default function CotizadorPage() {
         if (dataCli) {
           setClientes(dataCli);
           
-          // Leer clienteId de la URL si viene desde el CRM
           const params = new URLSearchParams(window.location.search);
           const clienteIdUrl = params.get('clienteId');
           if (clienteIdUrl) {
@@ -128,7 +127,6 @@ export default function CotizadorPage() {
     cargarDatosIniciales();
   }, []);
 
-  // Cierra el dropdown si hacen click afuera
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -224,7 +222,9 @@ export default function CotizadorPage() {
     else if (cant > 0) textoParqueo = `Asignado (${cant})`;
 
     const area = propiedadSeleccionada ? Number(propiedadSeleccionada.area_total || 0) : 0;
-    const m2Lanzamiento = area > 0 ? precioDeptoDescontado / area : 0;
+    // Se resta el descuento al precio base antes de anexos para calcular el valor por m²
+    const precioBaseConDescuentoParaM2 = Math.max(0, precioDeptoDescontado - descuentoMonto);
+    const m2Lanzamiento = area > 0 ? precioBaseConDescuentoParaM2 / area : 0;
     
     let urlPlano = '';
     if (area > 0 && !isLocalComercial) {
@@ -609,9 +609,7 @@ export default function CotizadorPage() {
               <input type="text" value={nombreAsesor} onChange={(e) => setNombreAsesor(e.target.value)} className="w-full bg-[#dce3eb]/30 border border-[#415364]/20 rounded-xl p-3 text-xs font-bold text-[#415364] focus:outline-none focus:border-[#ea0029]" />
             </div>
             
-            {/* ========================================================= */}
             {/* COMBOBOX DE BÚSQUEDA DE CLIENTE CON AUTOFILTRO */}
-            {/* ========================================================= */}
             <div className="flex-1 relative" ref={dropdownRef}>
               <h2 className="text-[10px] font-bold text-[#415364]/60 uppercase tracking-widest mb-3">Asociar Inversionista</h2>
               
@@ -629,7 +627,6 @@ export default function CotizadorPage() {
                   className="w-full bg-[#415364]/5 border border-[#415364]/20 rounded-xl p-3 pr-8 text-xs font-bold text-[#415364] focus:outline-none focus:border-[#ea0029] transition-colors"
                 />
                 
-                {/* Botón de limpiar selección */}
                 {busquedaCliente && (
                   <button 
                     onClick={() => {
@@ -645,7 +642,6 @@ export default function CotizadorPage() {
                 )}
               </div>
 
-              {/* Lista desplegable flotante (Dropdown) */}
               {mostrarOpcionesCliente && (
                 <ul className="absolute z-50 w-full mt-1 bg-white border border-[#415364]/20 rounded-xl shadow-2xl max-h-60 overflow-y-auto custom-scrollbar">
                   <li 
@@ -686,7 +682,6 @@ export default function CotizadorPage() {
                 </ul>
               )}
             </div>
-            {/* ========================================================= */}
             
           </div>
 
