@@ -44,22 +44,6 @@ const dibujarRectRedondeado = (
   ctx.closePath();
 };
 
-const cargarImagenSegura = (src: string): Promise<HTMLImageElement | null> =>
-  new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    const timer = setTimeout(() => resolve(null), 2500);
-    img.onload = () => {
-      clearTimeout(timer);
-      resolve(img);
-    };
-    img.onerror = () => {
-      clearTimeout(timer);
-      resolve(null);
-    };
-    img.src = src;
-  });
-
 export default function CotizadorPage() {
   const [propiedades, setPropiedades] = useState<any[]>([]);
   const [propiedadSeleccionada, setPropiedadSeleccionada] = useState<any>(null);
@@ -258,7 +242,6 @@ export default function CotizadorPage() {
     else if (cant > 0) textoParqueo = `Asignado (${cant})`;
 
     const area = propiedadSeleccionada ? Number(propiedadSeleccionada.area_total || 0) : 0;
-    // Se resta el descuento al precio base antes de anexos para calcular el valor por m²
     const precioBaseConDescuentoParaM2 = Math.max(0, precioDeptoDescontado - descuentoMonto);
     const m2Lanzamiento = area > 0 ? precioBaseConDescuentoParaM2 / area : 0;
 
@@ -407,7 +390,7 @@ export default function CotizadorPage() {
 
   const cuotaMensualObra = mesesConstruccion > 0 ? entradaDiferirTotal / mesesConstruccion : 0;
 
-  // Generador nativo de imagen PNG (1080x1350) para copiar directo a WhatsApp sin dependencias externas
+  // Generador PNG minimalista y editorial (1080x1350) para WhatsApp
   const generarPngResumenBlob = async (): Promise<Blob | null> => {
     if (!propiedadSeleccionada) return null;
 
@@ -419,297 +402,305 @@ export default function CotizadorPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
+    const FONT = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif';
     const fmt = (n: number, dec = 0) =>
       `$${n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
 
-    // Fondo general limpio
+    // Fondo blanco editorial limpio
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
 
-    // Cabecera Terracota
+    // Línea superior muy sutil en terracota
     ctx.fillStyle = '#964B36';
-    ctx.fillRect(0, 0, W, 235);
+    ctx.fillRect(0, 0, W, 10);
 
-    const logoImg = await cargarImagenSegura(LOGO_BLANCO);
-    if (logoImg) {
-      const targetH = 62;
-      const targetW = (logoImg.width / logoImg.height) * targetH;
-      ctx.drawImage(logoImg, 64, 52, targetW, targetH);
-    } else {
-      ctx.fillStyle = '#E8D9AD';
-      ctx.font = 'bold 42px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('ARIENZO LIVING', 64, 98);
-    }
+    // CABECERA LIMPIA
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#964B36';
+    ctx.font = `600 28px ${FONT}`;
+    ctx.fillText('ARIENZO LIVING', 80, 92);
 
-    // Badge derecho en cabecera
+    ctx.fillStyle = '#9A948C';
+    ctx.font = `500 17px ${FONT}`;
+    ctx.fillText('BARBASQUILLO · MANTA', 80, 122);
+
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#E8D9AD';
-    ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('RESUMEN DE INVERSIÓN', W - 64, 78);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '500 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(`Válida hasta: ${formatearFechaLegible(fechaCaducidad)}`, W - 64, 110);
+    ctx.fillStyle = '#262626';
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText(`Unidad ${propiedadSeleccionada.unidad || propiedadSeleccionada.numero} · ${tipologia}`, W - 80, 92);
 
-    // Línea divisoria sutil en cabecera
-    ctx.strokeStyle = 'rgba(232, 217, 173, 0.28)';
+    ctx.fillStyle = '#9A948C';
+    ctx.font = `400 17px ${FONT}`;
+    ctx.fillText(`Válida hasta ${formatearFechaLegible(fechaCaducidad)}`, W - 80, 122);
+
+    // Línea divisoria fina
+    ctx.strokeStyle = '#ECE7E0';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(64, 145);
-    ctx.lineTo(W - 64, 145);
+    ctx.moveTo(80, 158);
+    ctx.lineTo(W - 80, 158);
     ctx.stroke();
 
-    // Unidad y Tipología en cabecera
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    const tituloUnidad = `Unidad ${propiedadSeleccionada.unidad || propiedadSeleccionada.numero}  ·  ${tipologia}`;
-    ctx.fillText(tituloUnidad, 64, 198);
-
+    // Cliente (si aplica)
     if (clienteDataCompleta) {
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#F5E7CE';
-      ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(nombreDestinatarioCorreo, W - 64, 196);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#8C857D';
+      ctx.font = `400 19px ${FONT}`;
+      ctx.fillText(`Propuesta para ${nombreDestinatarioCorreo}`, 80, 206);
     }
 
     // BLOQUE PRECIO PRINCIPAL
-    const boxPrecioY = 270;
-    const boxPrecioH = montoDescuentoCalculado > 0 ? 255 : 225;
-    dibujarRectRedondeado(ctx, 56, boxPrecioY, W - 112, boxPrecioH, 24);
-    ctx.fillStyle = '#F9F7F5';
-    ctx.fill();
-    ctx.strokeStyle = '#E6DDD1';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8C857D';
+    ctx.font = `600 16px ${FONT}`;
+    ctx.fillText('VALOR TOTAL DE VENTA', 80, 256);
 
-    ctx.textAlign = 'center';
-    let cursorY = boxPrecioY + 46;
+    ctx.fillStyle = '#1F1F1F';
+    ctx.font = `700 84px ${FONT}`;
+    ctx.fillText(fmt(precioTotal, 0), 78, 342);
 
     if (montoDescuentoCalculado > 0) {
-      ctx.fillStyle = '#8A94A0';
-      ctx.font = '600 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      const textoLista = `Lista: ${fmt(precioListaOriginal, 0)}`;
-      ctx.fillText(textoLista, W / 2 - 125, cursorY);
-      const wLista = ctx.measureText(textoLista).width;
-      ctx.strokeStyle = '#8A94A0';
-      ctx.lineWidth = 2;
+      const listaTxt = `Precio lista ${fmt(precioListaOriginal, 0)}`;
+      ctx.fillStyle = '#A39D95';
+      ctx.font = `400 21px ${FONT}`;
+      ctx.fillText(listaTxt, 82, 384);
+      const wLista = ctx.measureText(listaTxt).width;
+      ctx.strokeStyle = '#A39D95';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(W / 2 - 125 - wLista / 2, cursorY - 8);
-      ctx.lineTo(W / 2 - 125 + wLista / 2, cursorY - 8);
+      ctx.moveTo(82, 377);
+      ctx.lineTo(82 + wLista, 377);
       ctx.stroke();
 
-      // Píldora ahorro
-      dibujarRectRedondeado(ctx, W / 2 + 15, cursorY - 27, 235, 36, 18);
-      ctx.fillStyle = '#FDECEC';
-      ctx.fill();
-      ctx.fillStyle = '#B94A36';
-      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(`AHORRO ${fmt(montoDescuentoCalculado, 0)}`, W / 2 + 132, cursorY - 2);
-      cursorY += 52;
-    } else {
       ctx.fillStyle = '#964B36';
-      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText('VALOR TOTAL DE VENTA', W / 2, cursorY);
-      cursorY += 42;
+      ctx.font = `600 21px ${FONT}`;
+      ctx.fillText(`  ·  Descuento aplicado ${fmt(montoDescuentoCalculado, 0)}`, 82 + wLista, 384);
     }
 
-    ctx.fillStyle = '#21242E';
-    ctx.font = 'bold 74px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(fmt(precioTotal, 0), W / 2, cursorY + 34);
-
-    // 3 métricas rápidas debajo del precio
-    const metricsY = boxPrecioY + boxPrecioH - 64;
-    ctx.strokeStyle = '#E6DDD1';
+    // FICHA TÉCNICA EN LÍNEA (Área, m², Incluye)
+    const specsTop = 424;
+    const specsBottom = 516;
+    ctx.strokeStyle = '#ECE7E0';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(90, metricsY - 22);
-    ctx.lineTo(W - 90, metricsY - 22);
+    ctx.moveTo(80, specsTop);
+    ctx.lineTo(W - 80, specsTop);
+    ctx.moveTo(80, specsBottom);
+    ctx.lineTo(W - 80, specsBottom);
     ctx.stroke();
 
     const cols = esLocal
       ? [
           { label: 'ÁREA TOTAL', val: `${areaTotal} m²` },
-          { label: 'PARQUEOS', val: `${cantidadParqueos} asignado${cantidadParqueos !== 1 ? 's' : ''}` },
+          { label: 'INCLUYE', val: `${cantidadParqueos} parqueo${cantidadParqueos !== 1 ? 's' : ''}` },
         ]
       : [
           { label: 'ÁREA TOTAL', val: `${areaTotal} m²` },
-          { label: 'VALOR POR m²', val: `${fmt(valorM2Lanzamiento, 2)}` },
+          { label: 'VALOR POR m²', val: `${fmt(valorM2Lanzamiento, 0)} / m²` },
           {
-            label: 'COMPLEMENTOS',
+            label: 'INCLUYE',
             val: `${cantidadParqueos} Parq.${bodegaAsignada && bodegaAsignada !== 'Ninguna' ? ' + Bodega' : ''}`,
           },
         ];
 
     const colW = (W - 160) / cols.length;
     cols.forEach((col, i) => {
-      const cx = 80 + colW * i + colW / 2;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#73808C';
-      ctx.font = 'bold 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(col.label, cx, metricsY + 4);
-      ctx.fillStyle = i === 0 ? '#964B36' : '#21242E';
-      ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(col.val, cx, metricsY + 38);
+      const xStart = 80 + colW * i;
+      if (i > 0) {
+        ctx.strokeStyle = '#ECE7E0';
+        ctx.beginPath();
+        ctx.moveTo(xStart, specsTop + 18);
+        ctx.lineTo(xStart, specsBottom - 18);
+        ctx.stroke();
+      }
+      const padLeft = i === 0 ? 0 : 28;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#9A948C';
+      ctx.font = `600 15px ${FONT}`;
+      ctx.fillText(col.label, xStart + padLeft, specsTop + 34);
+
+      ctx.fillStyle = '#262626';
+      ctx.font = `600 26px ${FONT}`;
+      ctx.fillText(col.val, xStart + padLeft, specsTop + 72);
     });
 
-    // BARRA GRÁFICA DE ESTRUCTURA DE PAGO
-    const barraSectionY = boxPrecioY + boxPrecioH + 46;
+    // BLOQUE PROTAGONISTA: CUOTA MENSUAL DURANTE OBRA
+    const heroY = 556;
+    const heroH = 186;
+    dibujarRectRedondeado(ctx, 80, heroY, W - 160, heroH, 16);
+    ctx.fillStyle = '#F8F5F0';
+    ctx.fill();
+    ctx.strokeStyle = '#E8DFD3';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Acento vertical delicado a la izquierda
+    dibujarRectRedondeado(ctx, 80, heroY, 8, heroH, 4);
+    ctx.fillStyle = '#964B36';
+    ctx.fill();
+
     ctx.textAlign = 'left';
     ctx.fillStyle = '#964B36';
-    ctx.font = 'bold 21px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('ESTRUCTURA DE PAGO', 64, barraSectionY);
+    ctx.font = `600 16px ${FONT}`;
+    ctx.fillText('CUOTA MENSUAL DURANTE CONSTRUCCIÓN', 124, heroY + 46);
 
-    const barX = 64;
-    const barY = barraSectionY + 22;
-    const barW = W - 128;
-    const barH = 34;
+    const montoCuotaTxt = entradaDiferirTotal > 0 ? fmt(cuotaMensualObra, 0) : '$0';
+    ctx.fillStyle = '#1F1F1F';
+    ctx.font = `700 62px ${FONT}`;
+    ctx.fillText(montoCuotaTxt, 122, heroY + 116);
+    const wCuota = ctx.measureText(montoCuotaTxt).width;
 
+    ctx.fillStyle = '#8C857D';
+    ctx.font = `400 26px ${FONT}`;
+    ctx.fillText(' / mes', 124 + wCuota, heroY + 114);
+
+    ctx.fillStyle = '#6E6861';
+    ctx.font = `400 20px ${FONT}`;
+    ctx.fillText(
+      entradaDiferirTotal > 0
+        ? `Diferido sin intereses durante el plazo de obra`
+        : 'Sin cuotas mensuales durante obra',
+      124,
+      heroY + 154
+    );
+
+    // Derecha del recuadro protagonista: # cuotas y %
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#964B36';
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText(`${mesesConstruccion} cuotas`, W - 118, heroY + 94);
+
+    ctx.fillStyle = '#7A746D';
+    ctx.font = `500 20px ${FONT}`;
+    ctx.fillText(`${Number(pctEntradaReal.toFixed(1))}% (${fmt(entradaDiferirTotal, 0)})`, W - 118, heroY + 130);
+
+    // PLAN DE PAGOS (LISTA LIMPIA Y SUTIL)
+    const planTitleY = 804;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8C857D';
+    ctx.font = `600 16px ${FONT}`;
+    ctx.fillText('ESTRUCTURA DE PAGO', 80, planTitleY);
+
+    // Línea de proporción ultra delgada (5px)
+    const barY = planTitleY + 18;
+    const barW = W - 160;
     const wIni = Math.max(0, (pctInicialReal / 100) * barW);
     const wObra = Math.max(0, (pctEntradaReal / 100) * barW);
     const wEnt = Math.max(0, barW - wIni - wObra);
 
     ctx.save();
-    dibujarRectRedondeado(ctx, barX, barY, barW, barH, 17);
+    dibujarRectRedondeado(ctx, 80, barY, barW, 6, 3);
     ctx.clip();
-    ctx.fillStyle = '#21242E';
-    ctx.fillRect(barX, barY, wIni, barH);
-    ctx.fillStyle = '#964B36';
-    ctx.fillRect(barX + wIni, barY, wObra, barH);
     ctx.fillStyle = '#D1C292';
-    ctx.fillRect(barX + wIni + wObra, barY, wEnt, barH);
+    ctx.fillRect(80, barY, wIni, 6);
+    ctx.fillStyle = '#964B36';
+    ctx.fillRect(80 + wIni, barY, wObra, 6);
+    ctx.fillStyle = '#D9D5CE';
+    ctx.fillRect(80 + wIni + wObra, barY, wEnt, 6);
     ctx.restore();
 
-    // Leyenda de barra
-    const legendY = barY + 64;
-    const leyendas = [
-      { color: '#21242E', text: `${Number(pctInicialReal.toFixed(1))}% Inicial` },
-      { color: '#964B36', text: `${Number(pctEntradaReal.toFixed(1))}% En Obra (${mesesConstruccion}m)` },
-      { color: '#D1C292', text: `${Number(pctContraEntregaReal.toFixed(1))}% Contra Entrega` },
-    ];
-    let lx = 64;
-    leyendas.forEach((l) => {
-      ctx.fillStyle = l.color;
-      ctx.beginPath();
-      ctx.arc(lx + 9, legendY - 7, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#415364';
-      ctx.font = 'bold 21px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(l.text, lx + 26, legendY);
-      lx += ctx.measureText(l.text).width + 64;
-    });
-
-    // 4 TARJETAS DE NÚMEROS (GRID 2x2)
-    const cardsY = legendY + 42;
-    const gap = 24;
-    const cardW = (W - 112 - gap) / 2;
-    const cardH = 220;
-
-    const tarjetas = [
+    const filas = [
       {
-        titulo: '1. RESERVA',
+        titulo: 'Reserva',
+        detalle: 'Bloqueo inmediato de la unidad',
         pct: `${Number(pctReservaReal.toFixed(1))}%`,
         monto: fmt(reservaValor, 0),
-        sub: 'Bloqueo inmediato de unidad',
-        destacada: false,
+        acento: false,
+        dot: '#D1C292',
       },
       {
-        titulo: '2. FIRMA DE PROMESA',
+        titulo: 'Firma de promesa',
+        detalle:
+          mesesInicial > 1 && saldoFirmaPromesa > 0
+            ? `${mesesInicial} pagos de ${fmt(cuotaInicialMensual, 0)} (completa ${Number(pctInicialReal.toFixed(1))}% inicial)`
+            : `Completa el ${Number(pctInicialReal.toFixed(1))}% de cuota inicial`,
         pct: `${Number(pctFirmaReal.toFixed(1))}%`,
         monto: fmt(saldoFirmaPromesa, 0),
-        sub:
-          mesesInicial > 1 && saldoFirmaPromesa > 0
-            ? `${mesesInicial} pagos de ${fmt(cuotaInicialMensual, 0)}`
-            : `Completar ${Number(pctInicialReal.toFixed(1))}% inicial`,
-        destacada: false,
+        acento: false,
+        dot: '#D1C292',
       },
       {
-        titulo: `3. DURANTE OBRA (${mesesConstruccion} MESES)`,
+        titulo: `Durante obra (${mesesConstruccion} meses)`,
+        detalle:
+          entradaDiferirTotal > 0
+            ? `${mesesConstruccion} cuotas mensuales de ${fmt(cuotaMensualObra, 0)}`
+            : 'Sin cuotas en construcción',
         pct: `${Number(pctEntradaReal.toFixed(1))}%`,
         monto: fmt(entradaDiferirTotal, 0),
-        sub:
-          entradaDiferirTotal > 0
-            ? `${mesesConstruccion} cuotas de ${fmt(cuotaMensualObra, 0)} / mes`
-            : 'Sin cuotas durante obra',
-        destacada: true,
+        acento: true,
+        dot: '#964B36',
       },
       {
-        titulo: '4. CONTRA ENTREGA',
+        titulo: 'Contra entrega',
+        detalle: 'Crédito hipotecario o pago directo',
         pct: `${Number(pctContraEntregaReal.toFixed(1))}%`,
         monto: fmt(contraEntrega, 0),
-        sub: 'Crédito hipotecario o directo',
-        destacada: false,
+        acento: false,
+        dot: '#CFCAC2',
       },
     ];
 
-    tarjetas.forEach((t, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const x = 56 + col * (cardW + gap);
-      const y = cardsY + row * (cardH + gap);
+    let rowY = barY + 58;
+    filas.forEach((f, idx) => {
+      // Punto de color sutil
+      ctx.fillStyle = f.dot;
+      ctx.beginPath();
+      ctx.arc(88, rowY - 6, 5, 0, Math.PI * 2);
+      ctx.fill();
 
-      dibujarRectRedondeado(ctx, x, y, cardW, cardH, 22);
-      if (t.destacada) {
-        ctx.fillStyle = '#964B36';
-        ctx.fill();
-      } else {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fill();
-        ctx.strokeStyle = '#DCE3EB';
-        ctx.lineWidth = 2.5;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = f.acento ? '#964B36' : '#262626';
+      ctx.font = `600 24px ${FONT}`;
+      ctx.fillText(f.titulo, 108, rowY);
+
+      ctx.fillStyle = '#8C857D';
+      ctx.font = `400 18px ${FONT}`;
+      ctx.fillText(f.detalle, 108, rowY + 28);
+
+      // Porcentaje sutil
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#9A948C';
+      ctx.font = `500 21px ${FONT}`;
+      ctx.fillText(f.pct, W - 265, rowY + 8);
+
+      // Monto
+      ctx.fillStyle = f.acento ? '#964B36' : '#1F1F1F';
+      ctx.font = `700 28px ${FONT}`;
+      ctx.fillText(f.monto, W - 80, rowY + 10);
+
+      if (idx < filas.length - 1) {
+        ctx.strokeStyle = '#F0ECE6';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(80, rowY + 48);
+        ctx.lineTo(W - 80, rowY + 48);
         ctx.stroke();
       }
 
-      // Título + porcentaje
-      ctx.textAlign = 'left';
-      ctx.fillStyle = t.destacada ? '#E8D9AD' : '#73808C';
-      ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(t.titulo, x + 28, y + 46);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = t.destacada ? '#FFFFFF' : '#964B36';
-      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(t.pct, x + cardW - 28, y + 46);
-
-      // Monto grande
-      ctx.textAlign = 'left';
-      ctx.fillStyle = t.destacada ? '#FFFFFF' : '#21242E';
-      ctx.font = 'bold 52px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(t.monto, x + 28, y + 124);
-
-      // Subtítulo / cuota mensual
-      if (t.destacada && entradaDiferirTotal > 0) {
-        dibujarRectRedondeado(ctx, x + 24, y + 148, cardW - 48, 46, 12);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-        ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-        ctx.fillText(t.sub, x + 40, y + 178);
-      } else {
-        ctx.fillStyle = t.destacada ? '#F5E7CE' : '#5A6772';
-        ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-        ctx.fillText(t.sub, x + 28, y + 178);
-      }
+      rowY += 90;
     });
 
-    // PIE DE TARJETA
-    const footerY = H - 102;
-    ctx.fillStyle = '#21242E';
-    ctx.fillRect(0, footerY, W, 102);
+    // PIE MINIMALISTA
+    ctx.strokeStyle = '#ECE7E0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(80, H - 122);
+    ctx.lineTo(W - 80, H - 122);
+    ctx.stroke();
 
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText(nombreAsesor, 64, footerY + 46);
-    ctx.fillStyle = '#C5CFD8';
-    ctx.font = '500 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('Arienzo Living  ·  Barbasquillo, Manta', 64, footerY + 76);
+    ctx.fillStyle = '#262626';
+    ctx.font = `600 20px ${FONT}`;
+    ctx.fillText(nombreAsesor, 80, H - 76);
+
+    ctx.fillStyle = '#9A948C';
+    ctx.font = `400 17px ${FONT}`;
+    ctx.fillText('Asesoría Comercial · Arienzo Living', 80, H - 48);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#E8D9AD';
-    ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('arienzoliving.com', W - 64, footerY + 60);
+    ctx.fillStyle = '#964B36';
+    ctx.font = `600 19px ${FONT}`;
+    ctx.fillText('arienzoliving.com', W - 80, H - 62);
 
     return new Promise((resolve) => {
       canvas.toBlob((blob) => resolve(blob), 'image/png', 1.0);
@@ -734,7 +725,7 @@ export default function CotizadorPage() {
           setTimeout(() => setResumenCopiadoOk(false), 3000);
           return;
         } catch {
-          // Si el navegador restringe copiar imagen, descarga automáticamente como respaldo
+          // Respaldo: descarga si el navegador bloquea el portapapeles
         }
       }
 
@@ -1271,12 +1262,12 @@ export default function CotizadorPage() {
             </div>
           ) : pestañaActiva === 'resumen' ? (
 
-            /* PESTAÑA RESUMEN WHATSAPP (TARJETA VISUAL + CAPTURA AL PORTAPAPELES) */
+            /* PESTAÑA RESUMEN WHATSAPP (DISEÑO EDITORIAL MINIMALISTA) */
             <div className="bg-white rounded-2xl border border-neutral-200/60 p-5 md:p-7 shadow-sm space-y-5 animate-in fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neutral-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#964B36]">Cotización Express</span>
-                  <h3 className="text-base font-bold text-[#21242E]">Tarjeta Resumen para WhatsApp</h3>
+                  <h3 className="text-base font-bold text-[#21242E]">Resumen Minimalista para WhatsApp</h3>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -1304,164 +1295,195 @@ export default function CotizadorPage() {
                 </div>
               </div>
 
-              {/* VISTA PREVIA DE LA TARJETA VERTICAL */}
-              <div className="bg-[#E9EEF3] rounded-2xl p-4 sm:p-8 flex justify-center">
-                <div className="w-full max-w-[460px] bg-white rounded-2xl overflow-hidden shadow-2xl border border-neutral-200 flex flex-col">
-                  {/* Header Terracota */}
-                  <div className="bg-[#964B36] px-6 py-5 text-white">
-                    <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#E8D9AD]/30">
-                      <img src={LOGO_BLANCO} alt="Arienzo Living" className="h-7 w-auto object-contain" />
+              {/* VISTA PREVIA EDITORIAL */}
+              <div className="bg-[#EFECE7] rounded-2xl p-4 sm:p-8 flex justify-center">
+                <div className="w-full max-w-[460px] bg-white rounded-xl overflow-hidden shadow-xl border border-[#E6E0D6] flex flex-col">
+                  {/* Acento superior delgado */}
+                  <div className="h-1.5 w-full bg-[#964B36]" />
+
+                  <div className="p-6 sm:p-8 space-y-6">
+                    {/* Cabecera limpia */}
+                    <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#ECE7E0]">
+                      <div>
+                        <p className="text-xs font-semibold tracking-[0.2em] text-[#964B36] uppercase">Arienzo Living</p>
+                        <p className="text-[10px] tracking-[0.14em] text-[#9A948C] uppercase mt-0.5">Barbasquillo · Manta</p>
+                      </div>
                       <div className="text-right">
-                        <span className="block text-[9px] font-bold tracking-[0.18em] text-[#E8D9AD] uppercase">Resumen de Inversión</span>
-                        <span className="block text-[10px] text-white/90 mt-0.5">Válida: {formatearFechaLegible(fechaCaducidad)}</span>
-                      </div>
-                    </div>
-                    <div className="pt-3 flex items-baseline justify-between gap-2">
-                      <h4 className="text-base font-bold tracking-tight">
-                        Unidad {propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero} · {tipologia}
-                      </h4>
-                      {clienteDataCompleta && (
-                        <span className="text-[11px] font-semibold text-[#F5E7CE] truncate max-w-[160px]">
-                          {nombreDestinatarioCorreo}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Cuerpo */}
-                  <div className="p-5 space-y-5">
-                    {/* Bloque Precio + Área + m2 */}
-                    <div className="bg-[#F9F7F5] border border-[#E6DDD1] rounded-2xl p-4 text-center">
-                      {montoDescuentoCalculado > 0 ? (
-                        <div className="flex items-center justify-center gap-2.5 mb-1">
-                          <span className="text-xs font-semibold text-neutral-400 line-through font-mono">
-                            Lista: ${precioListaOriginal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                          </span>
-                          <span className="text-[10px] font-bold bg-red-50 text-[#B94A36] px-2.5 py-0.5 rounded-full">
-                            Ahorro ${montoDescuentoCalculado.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="block text-[10px] font-bold uppercase tracking-widest text-[#964B36] mb-1">
-                          Valor Total de Venta
-                        </span>
-                      )}
-
-                      <div className="text-4xl font-black tracking-tight text-[#21242E] font-mono">
-                        ${precioTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                      </div>
-
-                      <div className={`grid ${esLocal ? 'grid-cols-2' : 'grid-cols-3'} gap-2 mt-4 pt-3.5 border-t border-[#E6DDD1]`}>
-                        <div>
-                          <span className="block text-[9px] font-bold text-neutral-500 uppercase tracking-wider">Área Total</span>
-                          <span className="text-sm font-black text-[#964B36]">{areaTotal} m²</span>
-                        </div>
-                        {!esLocal && (
-                          <div className="border-x border-[#E6DDD1]">
-                            <span className="block text-[9px] font-bold text-neutral-500 uppercase tracking-wider">Valor m²</span>
-                            <span className="text-sm font-bold text-[#21242E] font-mono">
-                              ${valorM2Lanzamiento.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </span>
-                          </div>
-                        )}
-                        <div>
-                          <span className="block text-[9px] font-bold text-neutral-500 uppercase tracking-wider">Incluye</span>
-                          <span className="text-xs font-bold text-[#21242E]">
-                            {cantidadParqueos} Parq.{bodegaAsignada && bodegaAsignada !== 'Ninguna' ? ' + Bod.' : ''}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Barra Gráfica */}
-                    <div>
-                      <span className="block text-[10px] font-bold uppercase tracking-widest text-[#964B36] mb-2">
-                        Estructura de Pago
-                      </span>
-                      <div className="h-3.5 w-full rounded-full overflow-hidden flex bg-neutral-100">
-                        <div style={{ width: `${pctInicialReal}%` }} className="bg-[#21242E] h-full" />
-                        <div style={{ width: `${pctEntradaReal}%` }} className="bg-[#964B36] h-full" />
-                        <div style={{ width: `${pctContraEntregaReal}%` }} className="bg-[#D1C292] h-full" />
-                      </div>
-                      <div className="flex flex-wrap justify-between gap-2 mt-2 text-[10px] font-bold text-[#415364]">
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[#21242E]" />
-                          {Number(pctInicialReal.toFixed(1))}% Inicial
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[#964B36]" />
-                          {Number(pctEntradaReal.toFixed(1))}% Obra ({mesesConstruccion}m)
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[#D1C292]" />
-                          {Number(pctContraEntregaReal.toFixed(1))}% Entrega
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* 4 Tarjetas de Números */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="border border-neutral-200 rounded-xl p-3.5 bg-white">
-                        <div className="flex justify-between items-center text-[9px] font-bold uppercase">
-                          <span className="text-neutral-500">1. Reserva</span>
-                          <span className="text-[#964B36]">{Number(pctReservaReal.toFixed(1))}%</span>
-                        </div>
-                        <div className="text-xl font-black text-[#21242E] font-mono mt-1.5">
-                          ${reservaValor.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                        </div>
-                        <p className="text-[10px] text-neutral-500 mt-1">Bloqueo inmediato</p>
-                      </div>
-
-                      <div className="border border-neutral-200 rounded-xl p-3.5 bg-white">
-                        <div className="flex justify-between items-center text-[9px] font-bold uppercase">
-                          <span className="text-neutral-500">2. Promesa</span>
-                          <span className="text-[#964B36]">{Number(pctFirmaReal.toFixed(1))}%</span>
-                        </div>
-                        <div className="text-xl font-black text-[#21242E] font-mono mt-1.5">
-                          ${saldoFirmaPromesa.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                        </div>
-                        <p className="text-[10px] text-neutral-500 mt-1">
-                          {mesesInicial > 1 && saldoFirmaPromesa > 0
-                            ? `${mesesInicial} pagos de $${cuotaInicialMensual.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
-                            : `Completa ${Number(pctInicialReal.toFixed(1))}% inicial`}
+                        <p className="text-xs font-semibold text-[#262626]">
+                          Unidad {propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero} · {tipologia}
+                        </p>
+                        <p className="text-[10px] text-[#9A948C] mt-0.5">
+                          Válida hasta {formatearFechaLegible(fechaCaducidad)}
                         </p>
                       </div>
-
-                      <div className="rounded-xl p-3.5 bg-[#964B36] text-white shadow-md">
-                        <div className="flex justify-between items-center text-[9px] font-bold uppercase">
-                          <span className="text-[#E8D9AD]">3. Obra ({mesesConstruccion}m)</span>
-                          <span>{Number(pctEntradaReal.toFixed(1))}%</span>
-                        </div>
-                        <div className="text-xl font-black font-mono mt-1.5">
-                          ${entradaDiferirTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                        </div>
-                        <div className="mt-1.5 bg-white/15 rounded-lg px-2 py-1 text-[10px] font-bold">
-                          {entradaDiferirTotal > 0
-                            ? `${mesesConstruccion} cuotas de $${cuotaMensualObra.toLocaleString('en-US', { maximumFractionDigits: 0 })}/mes`
-                            : 'Sin cuotas en obra'}
-                        </div>
-                      </div>
-
-                      <div className="border border-neutral-200 rounded-xl p-3.5 bg-white">
-                        <div className="flex justify-between items-center text-[9px] font-bold uppercase">
-                          <span className="text-neutral-500">4. Entrega</span>
-                          <span className="text-[#964B36]">{Number(pctContraEntregaReal.toFixed(1))}%</span>
-                        </div>
-                        <div className="text-xl font-black text-[#21242E] font-mono mt-1.5">
-                          ${contraEntrega.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                        </div>
-                        <p className="text-[10px] text-neutral-500 mt-1">Crédito o pago directo</p>
-                      </div>
                     </div>
-                  </div>
 
-                  {/* Pie */}
-                  <div className="bg-[#21242E] px-5 py-3.5 flex items-center justify-between text-white">
+                    {clienteDataCompleta && (
+                      <p className="text-xs text-[#8C857D] -mt-2">
+                        Propuesta para <span className="font-medium text-[#262626]">{nombreDestinatarioCorreo}</span>
+                      </p>
+                    )}
+
+                    {/* Precio principal */}
                     <div>
-                      <p className="text-xs font-bold leading-tight">{nombreAsesor}</p>
-                      <p className="text-[10px] text-neutral-300">Arienzo Living · Barbasquillo, Manta</p>
+                      <span className="block text-[9px] font-semibold uppercase tracking-[0.18em] text-[#8C857D]">
+                        Valor Total de Venta
+                      </span>
+                      <div className="text-4xl font-bold tracking-tight text-[#1F1F1F] mt-1">
+                        ${precioTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                      </div>
+                      {montoDescuentoCalculado > 0 && (
+                        <p className="text-[11px] mt-1 text-[#A39D95]">
+                          <span className="line-through">
+                            Precio lista ${precioListaOriginal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                          </span>
+                          <span className="text-[#964B36] font-semibold">
+                            {' '}· Descuento aplicado ${montoDescuentoCalculado.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                          </span>
+                        </p>
+                      )}
                     </div>
-                    <span className="text-[10px] font-bold text-[#E8D9AD] tracking-wider">arienzoliving.com</span>
+
+                    {/* Ficha técnica en línea */}
+                    <div className={`grid ${esLocal ? 'grid-cols-2' : 'grid-cols-3'} py-3.5 border-y border-[#ECE7E0] divide-x divide-[#ECE7E0]`}>
+                      <div className="pr-3">
+                        <span className="block text-[8px] font-semibold uppercase tracking-[0.15em] text-[#9A948C]">Área Total</span>
+                        <span className="text-sm font-semibold text-[#262626] mt-0.5 block">{areaTotal} m²</span>
+                      </div>
+                      {!esLocal && (
+                        <div className="px-3">
+                          <span className="block text-[8px] font-semibold uppercase tracking-[0.15em] text-[#9A948C]">Valor m²</span>
+                          <span className="text-sm font-semibold text-[#262626] mt-0.5 block">
+                            ${valorM2Lanzamiento.toLocaleString('en-US', { maximumFractionDigits: 0 })} / m²
+                          </span>
+                        </div>
+                      )}
+                      <div className="pl-3">
+                        <span className="block text-[8px] font-semibold uppercase tracking-[0.15em] text-[#9A948C]">Incluye</span>
+                        <span className="text-xs font-semibold text-[#262626] mt-1 block">
+                          {cantidadParqueos} Parq.{bodegaAsignada && bodegaAsignada !== 'Ninguna' ? ' + Bodega' : ''}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bloque protagonista: Cuota Mensual en Obra */}
+                    <div className="bg-[#F8F5F0] border border-[#E8DFD3] border-l-4 border-l-[#964B36] rounded-xl p-4 flex items-center justify-between gap-3">
+                      <div>
+                        <span className="block text-[9px] font-semibold uppercase tracking-[0.15em] text-[#964B36]">
+                          Cuota Mensual en Obra
+                        </span>
+                        <div className="mt-1 flex items-baseline gap-1">
+                          <span className="text-3xl font-bold text-[#1F1F1F]">
+                            ${entradaDiferirTotal > 0 ? cuotaMensualObra.toLocaleString('en-US', { maximumFractionDigits: 0 }) : '0'}
+                          </span>
+                          <span className="text-xs text-[#8C857D]">/ mes</span>
+                        </div>
+                        <p className="text-[10px] text-[#6E6861] mt-1">
+                          Diferido sin intereses durante construcción
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="block text-base font-bold text-[#964B36]">{mesesConstruccion} cuotas</span>
+                        <span className="block text-[10px] text-[#7A746D] mt-0.5">
+                          {Number(pctEntradaReal.toFixed(1))}% (${entradaDiferirTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })})
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Estructura de Pago (lista delicada) */}
+                    <div>
+                      <span className="block text-[9px] font-semibold uppercase tracking-[0.18em] text-[#8C857D] mb-2">
+                        Estructura de Pago
+                      </span>
+                      <div className="h-1 w-full rounded-full overflow-hidden flex bg-[#ECE7E0] mb-4">
+                        <div style={{ width: `${pctInicialReal}%` }} className="bg-[#D1C292] h-full" />
+                        <div style={{ width: `${pctEntradaReal}%` }} className="bg-[#964B36] h-full" />
+                        <div style={{ width: `${pctContraEntregaReal}%` }} className="bg-[#D9D5CE] h-full" />
+                      </div>
+
+                      <div className="divide-y divide-[#F0ECE6]">
+                        <div className="py-2.5 flex items-center justify-between gap-2">
+                          <div className="flex items-start gap-2.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#D1C292] mt-1.5 shrink-0" />
+                            <div>
+                              <p className="text-xs font-semibold text-[#262626]">Reserva</p>
+                              <p className="text-[10px] text-[#8C857D]">Bloqueo inmediato de la unidad</p>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 flex items-baseline gap-3">
+                            <span className="text-[10px] text-[#9A948C]">{Number(pctReservaReal.toFixed(1))}%</span>
+                            <span className="text-sm font-bold text-[#1F1F1F] w-20 text-right">
+                              ${reservaValor.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="py-2.5 flex items-center justify-between gap-2">
+                          <div className="flex items-start gap-2.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#D1C292] mt-1.5 shrink-0" />
+                            <div>
+                              <p className="text-xs font-semibold text-[#262626]">Firma de promesa</p>
+                              <p className="text-[10px] text-[#8C857D]">
+                                {mesesInicial > 1 && saldoFirmaPromesa > 0
+                                  ? `${mesesInicial} pagos de $${cuotaInicialMensual.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+                                  : `Completa ${Number(pctInicialReal.toFixed(1))}% de cuota inicial`}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 flex items-baseline gap-3">
+                            <span className="text-[10px] text-[#9A948C]">{Number(pctFirmaReal.toFixed(1))}%</span>
+                            <span className="text-sm font-bold text-[#1F1F1F] w-20 text-right">
+                              ${saldoFirmaPromesa.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="py-2.5 flex items-center justify-between gap-2">
+                          <div className="flex items-start gap-2.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#964B36] mt-1.5 shrink-0" />
+                            <div>
+                              <p className="text-xs font-semibold text-[#964B36]">Durante obra ({mesesConstruccion} meses)</p>
+                              <p className="text-[10px] text-[#8C857D]">
+                                {entradaDiferirTotal > 0
+                                  ? `${mesesConstruccion} cuotas mensuales de $${cuotaMensualObra.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+                                  : 'Sin cuotas en construcción'}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 flex items-baseline gap-3">
+                            <span className="text-[10px] text-[#9A948C]">{Number(pctEntradaReal.toFixed(1))}%</span>
+                            <span className="text-sm font-bold text-[#964B36] w-20 text-right">
+                              ${entradaDiferirTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="py-2.5 flex items-center justify-between gap-2">
+                          <div className="flex items-start gap-2.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#CFCAC2] mt-1.5 shrink-0" />
+                            <div>
+                              <p className="text-xs font-semibold text-[#262626]">Contra entrega</p>
+                              <p className="text-[10px] text-[#8C857D]">Crédito hipotecario o pago directo</p>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 flex items-baseline gap-3">
+                            <span className="text-[10px] text-[#9A948C]">{Number(pctContraEntregaReal.toFixed(1))}%</span>
+                            <span className="text-sm font-bold text-[#1F1F1F] w-20 text-right">
+                              ${contraEntrega.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Pie sutil */}
+                    <div className="pt-4 border-t border-[#ECE7E0] flex items-center justify-between">
+                      <div>
+                        <p className="text-[11px] font-semibold text-[#262626]">{nombreAsesor}</p>
+                        <p className="text-[10px] text-[#9A948C]">Asesoría Comercial · Arienzo Living</p>
+                      </div>
+                      <span className="text-[10px] font-semibold text-[#964B36]">arienzoliving.com</span>
+                    </div>
                   </div>
                 </div>
               </div>
