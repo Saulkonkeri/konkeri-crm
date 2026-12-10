@@ -26,23 +26,59 @@ const MAPA_PLANOS = [
 const RENDER_FACHADA = 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-Exterior-Frontal.jpg';
 const LOGO_BLANCO = 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/logo%20arienzo%20living%20dorado_Mesa%20de%20trabajo%201.svg';
 
+const dibujarRectRedondeado = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) => {
+  const radio = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radio, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radio);
+  ctx.arcTo(x + w, y + h, x, y + h, radio);
+  ctx.arcTo(x, y + h, x, y, radio);
+  ctx.arcTo(x, y, x + w, y, radio);
+  ctx.closePath();
+};
+
+const cargarImagenSegura = (src: string): Promise<HTMLImageElement | null> =>
+  new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), 2500);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+
 export default function CotizadorPage() {
   const [propiedades, setPropiedades] = useState<any[]>([]);
   const [propiedadSeleccionada, setPropiedadSeleccionada] = useState<any>(null);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [generandoPdf, setGenerandoPdf] = useState(false);
-  
+  const [capturandoResumen, setCapturandoResumen] = useState(false);
+  const [resumenCopiadoOk, setResumenCopiadoOk] = useState(false);
+
   const [mostrarModalCorreo, setMostrarModalCorreo] = useState(false);
   const [enviandoCorreo, setEnviandoCorreo] = useState(false);
   const [mensajeCorreo, setMensajeCorreo] = useState('');
   const [nombreDestinatarioCorreo, setNombreDestinatarioCorreo] = useState('');
-  
-  const [pestañaActiva, setPestañaActiva] = useState<'configurar' | 'previsualizar'>('configurar');
+
+  const [pestañaActiva, setPestañaActiva] = useState<'configurar' | 'previsualizar' | 'resumen'>('configurar');
 
   const [clientes, setClientes] = useState<any[]>([]);
   const [busquedaCliente, setBusquedaCliente] = useState<string>('');
-  const [clienteSeleccionado, setClienteSeleccionado] = useState<string>(''); 
+  const [clienteSeleccionado, setClienteSeleccionado] = useState<string>('');
   const [nombreAsesor, setNombreAsesor] = useState<string>('Saúl Intriago / Debbi Mera');
   const [mostrarOpcionesCliente, setMostrarOpcionesCliente] = useState(false);
 
@@ -65,13 +101,13 @@ export default function CotizadorPage() {
   const [reservaValor, setReservaValor] = useState<number>(2500);
 
   const [tipoInicial, setTipoInicial] = useState<'porcentaje' | 'valor'>('porcentaje');
-  const [valorInicial, setValorInicial] = useState<number>(15); 
-  const [mesesInicial, setMesesInicial] = useState<number>(1); 
-  
+  const [valorInicial, setValorInicial] = useState<number>(15);
+  const [mesesInicial, setMesesInicial] = useState<number>(1);
+
   const [tipoEntrada, setTipoEntrada] = useState<'porcentaje' | 'valor'>('porcentaje');
-  const [valorEntrada, setValorEntrada] = useState<number>(25); 
+  const [valorEntrada, setValorEntrada] = useState<number>(25);
   const [mesesConstruccion, setMesesConstruccion] = useState(24);
-  
+
   const [fechaReservaInf, setFechaReservaInf] = useState(hoyStr);
   const [fechaFirmaPromesa, setFechaFirmaPromesa] = useState(sieteDiasDespuesStr);
   const [fechaInicioConstruccion, setFechaInicioConstruccion] = useState(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
@@ -90,10 +126,10 @@ export default function CotizadorPage() {
   const formatearFechaLegible = (fechaIso: string) => {
     if (!fechaIso) return '---';
     const partes = fechaIso.split('-');
-    if(partes.length !== 3) return fechaIso;
+    if (partes.length !== 3) return fechaIso;
     const mesesNombres = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
     const mesIndex = parseInt(partes[1], 10) - 1;
-    if(isNaN(mesIndex)) return fechaIso;
+    if (isNaN(mesIndex)) return fechaIso;
     return `${partes[2]} de ${mesesNombres[mesIndex]} ${partes[0]}`;
   };
 
@@ -108,7 +144,7 @@ export default function CotizadorPage() {
         const { data: dataCli } = await supabase.from('clientes').select('id, nombres, apellidos, tipo, telefono, email').order('nombres', { ascending: true });
         if (dataCli) {
           setClientes(dataCli);
-          
+
           const params = new URLSearchParams(window.location.search);
           const clienteIdUrl = params.get('clienteId');
           if (clienteIdUrl) {
@@ -140,8 +176,8 @@ export default function CotizadorPage() {
   const clientesFiltrados = useMemo(() => {
     if (!busquedaCliente.trim()) return clientes;
     const b = busquedaCliente.toLowerCase();
-    return clientes.filter(c => 
-      `${c.nombres || ''} ${c.apellidos || ''}`.toLowerCase().includes(b) || 
+    return clientes.filter(c =>
+      `${c.nombres || ''} ${c.apellidos || ''}`.toLowerCase().includes(b) ||
       (c.telefono && c.telefono.includes(b)) ||
       (c.email && c.email.toLowerCase().includes(b))
     );
@@ -162,8 +198,8 @@ export default function CotizadorPage() {
     }
   }, [clienteDataCompleta, clienteSeleccionado]);
 
-  const { 
-    precioListaOriginal, montoDescuentoCalculado, precioDeptoPreLanzamiento, valAnexosPreLanzamiento, precioTotal, 
+  const {
+    precioListaOriginal, montoDescuentoCalculado, precioDeptoPreLanzamiento, valAnexosPreLanzamiento, precioTotal,
     cuotaInicialTotal, saldoFirmaPromesa, cuotaInicialMensual, entradaDiferirTotal, contraEntrega,
     pctReservaReal, pctInicialReal, pctFirmaReal, pctEntradaReal, pctContraEntregaReal, areaTotal, valorM2Lanzamiento,
     tipologia, parqueaderoTexto, bodegaAsignada, esLocal, cantidadParqueos, urlPlanoAsignado,
@@ -173,13 +209,13 @@ export default function CotizadorPage() {
     const asignadoText = propiedadSeleccionada?.parqueadero_asignado || '';
     const bodegaText = propiedadSeleccionada?.bodega_asignada || 'Ninguna';
     const tipologiaReal = propiedadSeleccionada?.tipologia || '---';
-    
+
     const isLocalComercial = (propiedadSeleccionada?.categoria || '').toLowerCase().includes('local') || tipologiaReal.toLowerCase().includes('local');
 
     let cant = propiedadSeleccionada ? Number(propiedadSeleccionada.parqueadero_cantidad || 0) : 0;
     if (cant === 0 && asignadoText) {
       const coincidencias = asignadoText.match(/P\d+/gi);
-      cant = coincidencias ? coincidencias.length : 1; 
+      cant = coincidencias ? coincidencias.length : 1;
       if (asignadoText.toLowerCase().includes('ningun') || asignadoText.toLowerCase().includes('no')) cant = 0;
     }
 
@@ -189,7 +225,7 @@ export default function CotizadorPage() {
 
     let descuentoMonto = tipoDescuento === 'porcentaje' ? listaOriginal * (valorDescuento / 100) : valorDescuento;
     const precioFin = Math.max(0, listaOriginal - descuentoMonto);
-    
+
     let inicialDeseado = tipoInicial === 'porcentaje' ? precioFin * (valorInicial / 100) : valorInicial;
     let entradaDeseada = tipoEntrada === 'porcentaje' ? precioFin * (valorEntrada / 100) : valorEntrada;
 
@@ -198,8 +234,8 @@ export default function CotizadorPage() {
 
     if (saldoPromesa < 0) {
       const reservaSobrante = Math.abs(saldoPromesa);
-      saldoPromesa = 0; 
-      entradaDiferir = Math.max(0, entradaDiferir - reservaSobrante); 
+      saldoPromesa = 0;
+      entradaDiferir = Math.max(0, entradaDiferir - reservaSobrante);
     }
 
     const totalPagadoAntesDeEntrega = reservaValor + saldoPromesa + entradaDiferir;
@@ -213,7 +249,7 @@ export default function CotizadorPage() {
 
     const pReserva = precioFin > 0 ? (reservaValor / precioFin) * 100 : 0;
     const pFirma = precioFin > 0 ? (saldoPromesa / precioFin) * 100 : 0;
-    const pInicialTotal = pReserva + pFirma; 
+    const pInicialTotal = pReserva + pFirma;
     const pEntrada = precioFin > 0 ? (entradaDiferir / precioFin) * 100 : 0;
     const pEntrega = precioFin > 0 ? (entrega / precioFin) * 100 : 0;
 
@@ -225,13 +261,13 @@ export default function CotizadorPage() {
     // Se resta el descuento al precio base antes de anexos para calcular el valor por m²
     const precioBaseConDescuentoParaM2 = Math.max(0, precioDeptoDescontado - descuentoMonto);
     const m2Lanzamiento = area > 0 ? precioBaseConDescuentoParaM2 / area : 0;
-    
+
     let urlPlano = '';
     if (area > 0 && !isLocalComercial) {
-      const planoMasCercano = MAPA_PLANOS.reduce((prev, curr) => 
+      const planoMasCercano = MAPA_PLANOS.reduce((prev, curr) =>
         Math.abs(curr.area - area) < Math.abs(prev.area - area) ? curr : prev
       );
-      if (Math.abs(planoMasCercano.area - area) <= 15) { 
+      if (Math.abs(planoMasCercano.area - area) <= 15) {
         urlPlano = planoMasCercano.url;
       }
     }
@@ -244,7 +280,6 @@ export default function CotizadorPage() {
       banos = "1.5";
     } else if (tipoLower.includes('2') || tipoLower.includes('dos')) {
       camas = "2";
-      // El modelo de 2 dormitorios de ~100 m² tiene 2 baños; los demás de 2D tienen 2.5
       banos = area > 0 && area <= 103 ? "2" : "2.5";
     } else if (tipoLower.includes('3') || tipoLower.includes('tres')) {
       camas = "3";
@@ -305,30 +340,30 @@ export default function CotizadorPage() {
   const actualizarAtributoCuota = (id: string, campo: 'valor' | 'fechaPago', nuevoValor: any) => {
     let nuevoCrono = [...cronogramaCuotas];
     const index = nuevoCrono.findIndex(c => c.id === id);
-    if(index === -1) return;
+    if (index === -1) return;
 
     if (campo === 'fechaPago') {
-       nuevoCrono[index].fechaPago = nuevoValor;
+      nuevoCrono[index].fechaPago = nuevoValor;
     } else if (campo === 'valor') {
-       nuevoCrono[index].valor = Number(nuevoValor);
-       nuevoCrono[index].esEditable = true;
+      nuevoCrono[index].valor = Number(nuevoValor);
+      nuevoCrono[index].esEditable = true;
 
-       if (nuevoCrono[index].tipo === 'construccion') {
-         const construccionCrono = nuevoCrono.filter(c => c.tipo === 'construccion');
-         const saldoRestante = entradaDiferirTotal - construccionCrono.filter(c => c.esEditable).reduce((acc, curr) => acc + curr.valor, 0);
-         const automaticos = construccionCrono.filter(c => !c.esEditable);
-         if (automaticos.length > 0) {
-           const valorRepartido = Number((Math.max(0, saldoRestante / automaticos.length)).toFixed(2));
-           const ultimoAutomaticoId = automaticos[automaticos.length - 1].id;
-           const valorUltimo = Number(Math.max(0, saldoRestante - valorRepartido * (automaticos.length - 1)).toFixed(2));
-           nuevoCrono = nuevoCrono.map(c => {
-             if (c.tipo === 'construccion' && !c.esEditable) {
-               return { ...c, valor: c.id === ultimoAutomaticoId ? valorUltimo : valorRepartido };
-             }
-             return c;
-           });
-         }
-       }
+      if (nuevoCrono[index].tipo === 'construccion') {
+        const construccionCrono = nuevoCrono.filter(c => c.tipo === 'construccion');
+        const saldoRestante = entradaDiferirTotal - construccionCrono.filter(c => c.esEditable).reduce((acc, curr) => acc + curr.valor, 0);
+        const automaticos = construccionCrono.filter(c => !c.esEditable);
+        if (automaticos.length > 0) {
+          const valorRepartido = Number((Math.max(0, saldoRestante / automaticos.length)).toFixed(2));
+          const ultimoAutomaticoId = automaticos[automaticos.length - 1].id;
+          const valorUltimo = Number(Math.max(0, saldoRestante - valorRepartido * (automaticos.length - 1)).toFixed(2));
+          nuevoCrono = nuevoCrono.map(c => {
+            if (c.tipo === 'construccion' && !c.esEditable) {
+              return { ...c, valor: c.id === ultimoAutomaticoId ? valorUltimo : valorRepartido };
+            }
+            return c;
+          });
+        }
+      }
     }
     setCronogramaCuotas(nuevoCrono);
   };
@@ -346,14 +381,14 @@ export default function CotizadorPage() {
     if (mesesExtra.length === 0) return;
     const saldoRef = entradaDiferirTotal - (base * (mesesConstruccion - mesesExtra.length));
     const valRef = Number((saldoRef / mesesExtra.length).toFixed(2));
-    
+
     setCronogramaCuotas(cronogramaCuotas.map(c => {
-      if(c.tipo === 'construccion') {
-         return { ...c, valor: mesesExtra.includes(Number(c.numeroCuota)) ? valRef : base, esEditable: true };
+      if (c.tipo === 'construccion') {
+        return { ...c, valor: mesesExtra.includes(Number(c.numeroCuota)) ? valRef : base, esEditable: true };
       }
       return c;
     }));
-    setMostrarCalculadoraRefuerzos(false); 
+    setMostrarCalculadoraRefuerzos(false);
   };
 
   const listadoMaestroPagos = useMemo(() => {
@@ -370,12 +405,356 @@ export default function CotizadorPage() {
   const columnaPagosIzq = listadoMaestroPagos.slice(0, mitadPagos);
   const columnaPagosDer = listadoMaestroPagos.slice(mitadPagos);
 
+  const cuotaMensualObra = mesesConstruccion > 0 ? entradaDiferirTotal / mesesConstruccion : 0;
+
+  // Generador nativo de imagen PNG (1080x1350) para copiar directo a WhatsApp sin dependencias externas
+  const generarPngResumenBlob = async (): Promise<Blob | null> => {
+    if (!propiedadSeleccionada) return null;
+
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const fmt = (n: number, dec = 0) =>
+      `$${n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+
+    // Fondo general limpio
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+
+    // Cabecera Terracota
+    ctx.fillStyle = '#964B36';
+    ctx.fillRect(0, 0, W, 235);
+
+    const logoImg = await cargarImagenSegura(LOGO_BLANCO);
+    if (logoImg) {
+      const targetH = 62;
+      const targetW = (logoImg.width / logoImg.height) * targetH;
+      ctx.drawImage(logoImg, 64, 52, targetW, targetH);
+    } else {
+      ctx.fillStyle = '#E8D9AD';
+      ctx.font = 'bold 42px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('ARIENZO LIVING', 64, 98);
+    }
+
+    // Badge derecho en cabecera
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#E8D9AD';
+    ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText('RESUMEN DE INVERSIÓN', W - 64, 78);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '500 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(`Válida hasta: ${formatearFechaLegible(fechaCaducidad)}`, W - 64, 110);
+
+    // Línea divisoria sutil en cabecera
+    ctx.strokeStyle = 'rgba(232, 217, 173, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(64, 145);
+    ctx.lineTo(W - 64, 145);
+    ctx.stroke();
+
+    // Unidad y Tipología en cabecera
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    const tituloUnidad = `Unidad ${propiedadSeleccionada.unidad || propiedadSeleccionada.numero}  ·  ${tipologia}`;
+    ctx.fillText(tituloUnidad, 64, 198);
+
+    if (clienteDataCompleta) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#F5E7CE';
+      ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(nombreDestinatarioCorreo, W - 64, 196);
+    }
+
+    // BLOQUE PRECIO PRINCIPAL
+    const boxPrecioY = 270;
+    const boxPrecioH = montoDescuentoCalculado > 0 ? 255 : 225;
+    dibujarRectRedondeado(ctx, 56, boxPrecioY, W - 112, boxPrecioH, 24);
+    ctx.fillStyle = '#F9F7F5';
+    ctx.fill();
+    ctx.strokeStyle = '#E6DDD1';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    let cursorY = boxPrecioY + 46;
+
+    if (montoDescuentoCalculado > 0) {
+      ctx.fillStyle = '#8A94A0';
+      ctx.font = '600 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      const textoLista = `Lista: ${fmt(precioListaOriginal, 0)}`;
+      ctx.fillText(textoLista, W / 2 - 125, cursorY);
+      const wLista = ctx.measureText(textoLista).width;
+      ctx.strokeStyle = '#8A94A0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - 125 - wLista / 2, cursorY - 8);
+      ctx.lineTo(W / 2 - 125 + wLista / 2, cursorY - 8);
+      ctx.stroke();
+
+      // Píldora ahorro
+      dibujarRectRedondeado(ctx, W / 2 + 15, cursorY - 27, 235, 36, 18);
+      ctx.fillStyle = '#FDECEC';
+      ctx.fill();
+      ctx.fillStyle = '#B94A36';
+      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(`AHORRO ${fmt(montoDescuentoCalculado, 0)}`, W / 2 + 132, cursorY - 2);
+      cursorY += 52;
+    } else {
+      ctx.fillStyle = '#964B36';
+      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText('VALOR TOTAL DE VENTA', W / 2, cursorY);
+      cursorY += 42;
+    }
+
+    ctx.fillStyle = '#21242E';
+    ctx.font = 'bold 74px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(fmt(precioTotal, 0), W / 2, cursorY + 34);
+
+    // 3 métricas rápidas debajo del precio
+    const metricsY = boxPrecioY + boxPrecioH - 64;
+    ctx.strokeStyle = '#E6DDD1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(90, metricsY - 22);
+    ctx.lineTo(W - 90, metricsY - 22);
+    ctx.stroke();
+
+    const cols = esLocal
+      ? [
+          { label: 'ÁREA TOTAL', val: `${areaTotal} m²` },
+          { label: 'PARQUEOS', val: `${cantidadParqueos} asignado${cantidadParqueos !== 1 ? 's' : ''}` },
+        ]
+      : [
+          { label: 'ÁREA TOTAL', val: `${areaTotal} m²` },
+          { label: 'VALOR POR m²', val: `${fmt(valorM2Lanzamiento, 2)}` },
+          {
+            label: 'COMPLEMENTOS',
+            val: `${cantidadParqueos} Parq.${bodegaAsignada && bodegaAsignada !== 'Ninguna' ? ' + Bodega' : ''}`,
+          },
+        ];
+
+    const colW = (W - 160) / cols.length;
+    cols.forEach((col, i) => {
+      const cx = 80 + colW * i + colW / 2;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#73808C';
+      ctx.font = 'bold 17px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(col.label, cx, metricsY + 4);
+      ctx.fillStyle = i === 0 ? '#964B36' : '#21242E';
+      ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(col.val, cx, metricsY + 38);
+    });
+
+    // BARRA GRÁFICA DE ESTRUCTURA DE PAGO
+    const barraSectionY = boxPrecioY + boxPrecioH + 46;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#964B36';
+    ctx.font = 'bold 21px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText('ESTRUCTURA DE PAGO', 64, barraSectionY);
+
+    const barX = 64;
+    const barY = barraSectionY + 22;
+    const barW = W - 128;
+    const barH = 34;
+
+    const wIni = Math.max(0, (pctInicialReal / 100) * barW);
+    const wObra = Math.max(0, (pctEntradaReal / 100) * barW);
+    const wEnt = Math.max(0, barW - wIni - wObra);
+
+    ctx.save();
+    dibujarRectRedondeado(ctx, barX, barY, barW, barH, 17);
+    ctx.clip();
+    ctx.fillStyle = '#21242E';
+    ctx.fillRect(barX, barY, wIni, barH);
+    ctx.fillStyle = '#964B36';
+    ctx.fillRect(barX + wIni, barY, wObra, barH);
+    ctx.fillStyle = '#D1C292';
+    ctx.fillRect(barX + wIni + wObra, barY, wEnt, barH);
+    ctx.restore();
+
+    // Leyenda de barra
+    const legendY = barY + 64;
+    const leyendas = [
+      { color: '#21242E', text: `${Number(pctInicialReal.toFixed(1))}% Inicial` },
+      { color: '#964B36', text: `${Number(pctEntradaReal.toFixed(1))}% En Obra (${mesesConstruccion}m)` },
+      { color: '#D1C292', text: `${Number(pctContraEntregaReal.toFixed(1))}% Contra Entrega` },
+    ];
+    let lx = 64;
+    leyendas.forEach((l) => {
+      ctx.fillStyle = l.color;
+      ctx.beginPath();
+      ctx.arc(lx + 9, legendY - 7, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#415364';
+      ctx.font = 'bold 21px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(l.text, lx + 26, legendY);
+      lx += ctx.measureText(l.text).width + 64;
+    });
+
+    // 4 TARJETAS DE NÚMEROS (GRID 2x2)
+    const cardsY = legendY + 42;
+    const gap = 24;
+    const cardW = (W - 112 - gap) / 2;
+    const cardH = 220;
+
+    const tarjetas = [
+      {
+        titulo: '1. RESERVA',
+        pct: `${Number(pctReservaReal.toFixed(1))}%`,
+        monto: fmt(reservaValor, 0),
+        sub: 'Bloqueo inmediato de unidad',
+        destacada: false,
+      },
+      {
+        titulo: '2. FIRMA DE PROMESA',
+        pct: `${Number(pctFirmaReal.toFixed(1))}%`,
+        monto: fmt(saldoFirmaPromesa, 0),
+        sub:
+          mesesInicial > 1 && saldoFirmaPromesa > 0
+            ? `${mesesInicial} pagos de ${fmt(cuotaInicialMensual, 0)}`
+            : `Completar ${Number(pctInicialReal.toFixed(1))}% inicial`,
+        destacada: false,
+      },
+      {
+        titulo: `3. DURANTE OBRA (${mesesConstruccion} MESES)`,
+        pct: `${Number(pctEntradaReal.toFixed(1))}%`,
+        monto: fmt(entradaDiferirTotal, 0),
+        sub:
+          entradaDiferirTotal > 0
+            ? `${mesesConstruccion} cuotas de ${fmt(cuotaMensualObra, 0)} / mes`
+            : 'Sin cuotas durante obra',
+        destacada: true,
+      },
+      {
+        titulo: '4. CONTRA ENTREGA',
+        pct: `${Number(pctContraEntregaReal.toFixed(1))}%`,
+        monto: fmt(contraEntrega, 0),
+        sub: 'Crédito hipotecario o directo',
+        destacada: false,
+      },
+    ];
+
+    tarjetas.forEach((t, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const x = 56 + col * (cardW + gap);
+      const y = cardsY + row * (cardH + gap);
+
+      dibujarRectRedondeado(ctx, x, y, cardW, cardH, 22);
+      if (t.destacada) {
+        ctx.fillStyle = '#964B36';
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = '#DCE3EB';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Título + porcentaje
+      ctx.textAlign = 'left';
+      ctx.fillStyle = t.destacada ? '#E8D9AD' : '#73808C';
+      ctx.font = 'bold 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(t.titulo, x + 28, y + 46);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = t.destacada ? '#FFFFFF' : '#964B36';
+      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(t.pct, x + cardW - 28, y + 46);
+
+      // Monto grande
+      ctx.textAlign = 'left';
+      ctx.fillStyle = t.destacada ? '#FFFFFF' : '#21242E';
+      ctx.font = 'bold 52px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(t.monto, x + 28, y + 124);
+
+      // Subtítulo / cuota mensual
+      if (t.destacada && entradaDiferirTotal > 0) {
+        dibujarRectRedondeado(ctx, x + 24, y + 148, cardW - 48, 46, 12);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(t.sub, x + 40, y + 178);
+      } else {
+        ctx.fillStyle = t.destacada ? '#F5E7CE' : '#5A6772';
+        ctx.font = '600 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillText(t.sub, x + 28, y + 178);
+      }
+    });
+
+    // PIE DE TARJETA
+    const footerY = H - 102;
+    ctx.fillStyle = '#21242E';
+    ctx.fillRect(0, footerY, W, 102);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText(nombreAsesor, 64, footerY + 46);
+    ctx.fillStyle = '#C5CFD8';
+    ctx.font = '500 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText('Arienzo Living  ·  Barbasquillo, Manta', 64, footerY + 76);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#E8D9AD';
+    ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.fillText('arienzoliving.com', W - 64, footerY + 60);
+
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), 'image/png', 1.0);
+    });
+  };
+
+  const capturarResumenWhatsApp = async (accion: 'copiar' | 'descargar') => {
+    setCapturandoResumen(true);
+    try {
+      const blob = await generarPngResumenBlob();
+      if (!blob) {
+        alert('No se pudo generar la imagen del resumen.');
+        return;
+      }
+
+      const nombreArchivo = `Resumen_Arienzo_Unidad_${propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero || 'S-N'}.png`;
+
+      if (accion === 'copiar' && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          setResumenCopiadoOk(true);
+          setTimeout(() => setResumenCopiadoOk(false), 3000);
+          return;
+        } catch {
+          // Si el navegador restringe copiar imagen, descarga automáticamente como respaldo
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nombreArchivo;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setCapturandoResumen(false);
+    }
+  };
+
   const guardarCotizacionEnSistema = async () => {
     if (!propiedadSeleccionada) return;
     setGuardando(true);
     try {
       const { error } = await supabase.from('cotizaciones').insert([{
-        cliente_id: clienteSeleccionado || null, 
+        cliente_id: clienteSeleccionado || null,
         unidad_id: propiedadSeleccionada.id.toString(), unidad_numero: propiedadSeleccionada.unidad || propiedadSeleccionada.numero,
         precio_lista: precioListaOriginal, monto_descuento: montoDescuentoCalculado, motivo_descuento: motivoDescuento || null,
         precio_total: precioTotal, porcentaje_inicial: Number(pctInicialReal.toFixed(2)), monto_inicial: cuotaInicialTotal,
@@ -391,7 +770,7 @@ export default function CotizadorPage() {
     if (typeof window === 'undefined') return;
     setGenerandoPdf(true);
     setPestañaActiva('previsualizar');
-    
+
     setTimeout(() => {
       try {
         const elemento = document.getElementById('plantilla-pdf-arienzo');
@@ -531,7 +910,7 @@ export default function CotizadorPage() {
 
   return (
     <div className="min-h-screen bg-[#dce3eb] p-4 md:p-6 font-sans text-[#415364] relative">
-      
+
       {/* MODAL DE CORREO */}
       {mostrarModalCorreo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#21242E]/80 backdrop-blur-sm p-4">
@@ -542,17 +921,17 @@ export default function CotizadorPage() {
               </h3>
               <button onClick={() => setMostrarModalCorreo(false)} className="text-neutral-400 hover:text-[#ea0029] transition-colors p-1 bg-white rounded-md shadow-sm border border-neutral-200">✕</button>
             </div>
-            
+
             <div className="p-6 overflow-y-auto flex-1 grid grid-cols-1 lg:grid-cols-2 gap-8 custom-scrollbar">
               <div className="space-y-6">
                 <div className="space-y-3">
                   <div className="bg-[#dce3eb]/30 border border-[#415364]/10 rounded-xl p-3.5">
                     <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-1.5 block">Destinatario (Editable)</label>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                      <input 
-                        type="text" 
-                        value={nombreDestinatarioCorreo} 
-                        onChange={(e) => setNombreDestinatarioCorreo(e.target.value)} 
+                      <input
+                        type="text"
+                        value={nombreDestinatarioCorreo}
+                        onChange={(e) => setNombreDestinatarioCorreo(e.target.value)}
                         className="flex-1 bg-white border border-[#415364]/20 rounded-lg p-2 text-sm font-bold text-[#415364] outline-none focus:border-[#ea0029]"
                       />
                       <span className="text-xs font-medium text-neutral-500 bg-neutral-100 px-2 py-2 rounded-lg border border-neutral-200 whitespace-nowrap">
@@ -564,7 +943,7 @@ export default function CotizadorPage() {
 
                 <div className="space-y-2">
                   <label className="text-[10px] font-bold text-[#ea0029] uppercase tracking-widest block">Cuerpo del Mensaje (Editable)</label>
-                  <textarea 
+                  <textarea
                     value={mensajeCorreo}
                     onChange={(e) => setMensajeCorreo(e.target.value)}
                     className="w-full bg-white border border-[#415364]/20 rounded-xl p-4 text-[13px] text-[#415364] h-48 outline-none focus:border-[#ea0029] resize-none leading-relaxed shadow-sm"
@@ -585,8 +964,8 @@ export default function CotizadorPage() {
                         <div className="whitespace-pre-wrap">{mensajeCorreo}</div>
                         {incluirFirmas && (
                           <div className="mt-5 pt-4 border-t border-neutral-100">
-                             <p className="font-bold text-[#B94A36] text-[13px] m-0">{nombreAsesor}</p>
-                             <p className="text-[10px] text-neutral-500 m-0 mt-0.5">Asesor Comercial - Arienzo Living</p>
+                            <p className="font-bold text-[#B94A36] text-[13px] m-0">{nombreAsesor}</p>
+                            <p className="text-[10px] text-neutral-500 m-0 mt-0.5">Asesor Comercial - Arienzo Living</p>
                           </div>
                         )}
                       </div>
@@ -595,7 +974,7 @@ export default function CotizadorPage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="p-5 border-t border-neutral-100 bg-white flex justify-end gap-3 shrink-0 rounded-b-2xl">
               <button onClick={() => setMostrarModalCorreo(false)} className="px-6 py-3 rounded-xl text-xs font-bold text-[#415364] hover:bg-neutral-100 transition-colors">Cancelar</button>
               <button onClick={enviarCotizacionPorCorreo} disabled={enviandoCorreo} className="bg-[#ea0029] text-white px-8 py-3 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-[#c90022] transition-colors shadow-md disabled:opacity-50">
@@ -613,29 +992,30 @@ export default function CotizadorPage() {
             <span className="text-[10px] font-bold tracking-widest text-[#ea0029] uppercase">Estructurador Comercial</span>
             <h1 className="text-2xl font-bold tracking-tight text-[#415364] mt-1">Cotizador Konkeri</h1>
           </div>
-          
+
           {propiedadSeleccionada && (
-            <div className="flex bg-[#dce3eb]/50 p-1.5 rounded-xl border border-[#415364]/10 shadow-inner">
+            <div className="flex flex-wrap bg-[#dce3eb]/50 p-1.5 rounded-xl border border-[#415364]/10 shadow-inner gap-1">
               <button onClick={() => setPestañaActiva('configurar')} className={`px-4 py-2 rounded-lg text-xs transition-all ${pestañaActiva === 'configurar' ? 'bg-white text-[#ea0029] shadow-sm font-bold' : 'text-[#415364]/70 font-semibold'}`}>Configurar Plan</button>
               <button onClick={() => setPestañaActiva('previsualizar')} className={`px-4 py-2 rounded-lg text-xs transition-all ${pestañaActiva === 'previsualizar' ? 'bg-white text-[#ea0029] shadow-sm font-bold' : 'text-[#415364]/70 font-semibold'}`}>Ver Documento</button>
+              <button onClick={() => setPestañaActiva('resumen')} className={`px-4 py-2 rounded-lg text-xs transition-all ${pestañaActiva === 'resumen' ? 'bg-[#964B36] text-white shadow-sm font-bold' : 'text-[#964B36] font-semibold hover:bg-white/60'}`}>Resumen WhatsApp</button>
             </div>
           )}
         </div>
       </div>
 
       <div className="w-full mx-auto grid grid-cols-1 xl:grid-cols-3 gap-6">
-        
+
         <div className="xl:col-span-2 space-y-5">
           <div className="bg-white rounded-2xl border border-neutral-200/60 p-6 shadow-sm flex flex-col md:flex-row gap-6">
             <div className="flex-1">
               <h2 className="text-[10px] font-bold text-[#415364]/60 uppercase tracking-widest mb-3">Asesor / Comercial Emisor</h2>
               <input type="text" value={nombreAsesor} onChange={(e) => setNombreAsesor(e.target.value)} className="w-full bg-[#dce3eb]/30 border border-[#415364]/20 rounded-xl p-3 text-xs font-bold text-[#415364] focus:outline-none focus:border-[#ea0029]" />
             </div>
-            
+
             {/* COMBOBOX DE BÚSQUEDA DE CLIENTE CON AUTOFILTRO */}
             <div className="flex-1 relative" ref={dropdownRef}>
               <h2 className="text-[10px] font-bold text-[#415364]/60 uppercase tracking-widest mb-3">Asociar Inversionista</h2>
-              
+
               <div className="relative">
                 <input
                   type="text"
@@ -649,9 +1029,9 @@ export default function CotizadorPage() {
                   onFocus={() => setMostrarOpcionesCliente(true)}
                   className="w-full bg-[#415364]/5 border border-[#415364]/20 rounded-xl p-3 pr-8 text-xs font-bold text-[#415364] focus:outline-none focus:border-[#ea0029] transition-colors"
                 />
-                
+
                 {busquedaCliente && (
-                  <button 
+                  <button
                     onClick={() => {
                       setBusquedaCliente('');
                       setClienteSeleccionado('');
@@ -667,7 +1047,7 @@ export default function CotizadorPage() {
 
               {mostrarOpcionesCliente && (
                 <ul className="absolute z-50 w-full mt-1 bg-white border border-[#415364]/20 rounded-xl shadow-2xl max-h-60 overflow-y-auto custom-scrollbar">
-                  <li 
+                  <li
                     className="p-3 text-xs text-neutral-500 font-bold hover:bg-[#dce3eb]/30 cursor-pointer border-b border-neutral-100 flex items-center gap-2"
                     onClick={() => {
                       setClienteSeleccionado('');
@@ -678,11 +1058,11 @@ export default function CotizadorPage() {
                     <span className="w-5 h-5 rounded-full bg-neutral-100 flex items-center justify-center border border-neutral-200">👤</span>
                     — Cliente Anónimo (Consulta Rápida) —
                   </li>
-                  
+
                   {clientesFiltrados.length > 0 ? (
                     clientesFiltrados.map(c => (
-                      <li 
-                        key={c.id} 
+                      <li
+                        key={c.id}
                         className="p-3 text-xs hover:bg-[#dce3eb]/30 cursor-pointer border-b border-neutral-100 last:border-0 flex flex-col transition-colors"
                         onClick={() => {
                           setClienteSeleccionado(c.id.toString());
@@ -705,7 +1085,7 @@ export default function CotizadorPage() {
                 </ul>
               )}
             </div>
-            
+
           </div>
 
           <div className="bg-white rounded-2xl border border-[#D1C292] p-6 shadow-sm relative overflow-hidden">
@@ -715,7 +1095,7 @@ export default function CotizadorPage() {
               value={propiedadSeleccionada?.id || ''}
               onChange={(e) => {
                 const val = e.target.value;
-                if (val === '') { setPropiedadSeleccionada(null); setPestañaActiva('configurar'); } 
+                if (val === '') { setPropiedadSeleccionada(null); setPestañaActiva('configurar'); }
                 else { setPropiedadSeleccionada(propiedades.find(p => p.id === Number(val) || p.id === val)); }
               }}
             >
@@ -732,7 +1112,7 @@ export default function CotizadorPage() {
             </div>
           ) : pestañaActiva === 'configurar' ? (
             <div className="space-y-6 animate-in fade-in">
-              
+
               {/* 1. PRECIO Y DESCUENTOS */}
               <div className="bg-white rounded-2xl border border-neutral-200/60 p-6 shadow-sm">
                 <h3 className="text-xs font-bold text-[#ea0029] uppercase tracking-widest mb-4 border-b border-neutral-100 pb-2">1. Precio y Condiciones Comerciales</h3>
@@ -740,7 +1120,7 @@ export default function CotizadorPage() {
                   <div className="flex flex-col justify-end">
                     <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-1.5 truncate">Precio de Lista</label>
                     <div className="h-11 px-3 py-2 bg-neutral-50 rounded-xl border border-neutral-200 text-[#415364] font-mono font-bold text-base flex items-center">
-                      ${precioListaOriginal.toLocaleString('en-US', {minimumFractionDigits: 2})}
+                      ${precioListaOriginal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </div>
                   </div>
                   <div className="flex flex-col justify-end">
@@ -756,7 +1136,7 @@ export default function CotizadorPage() {
                   <div className="flex flex-col justify-end">
                     <label className="text-[10px] font-bold text-[#21242E] uppercase tracking-widest mb-1.5 truncate">Precio Final de Venta</label>
                     <div className="h-11 px-3 bg-[#21242E] rounded-xl border border-[#21242E] text-white font-mono font-bold text-lg shadow-md flex items-center">
-                      ${precioTotal.toLocaleString('en-US', {minimumFractionDigits: 2})}
+                      ${precioTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </div>
                   </div>
                 </div>
@@ -771,7 +1151,7 @@ export default function CotizadorPage() {
               {/* 2. ESTRUCTURA DE PAGOS */}
               <div className="bg-white rounded-2xl border border-neutral-200/60 p-6 shadow-sm">
                 <h3 className="text-xs font-bold text-[#ea0029] uppercase tracking-widest mb-4 border-b border-neutral-100 pb-2">2. Estructura de Pagos (Enganche y Construcción)</h3>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
                   <div className="flex flex-col justify-end">
                     <label className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-1.5 truncate">Valor Reserva ($)</label>
@@ -826,30 +1206,30 @@ export default function CotizadorPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 bg-[#F9F7F5] p-4 rounded-xl border border-neutral-100">
-                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Validez Cotización</label><input type="date" value={fechaCaducidad} onChange={(e)=>setFechaCaducidad(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
-                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Firma Reserva</label><input type="date" value={fechaReservaInf} onChange={(e)=>setFechaReservaInf(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
-                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Inicio Cuota Inicial</label><input type="date" value={fechaFirmaPromesa} onChange={(e)=>setFechaFirmaPromesa(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
-                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-[#ea0029]">Inicio Cuotas Obra</label><input type="date" value={fechaInicioConstruccion} onChange={(e)=>setFechaInicioConstruccion(e.target.value)} className="w-full text-xs p-2 h-10 border border-[#ea0029]/40 rounded-md outline-none focus:border-[#ea0029]" /></div>
+                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Validez Cotización</label><input type="date" value={fechaCaducidad} onChange={(e) => setFechaCaducidad(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
+                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Firma Reserva</label><input type="date" value={fechaReservaInf} onChange={(e) => setFechaReservaInf(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
+                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Inicio Cuota Inicial</label><input type="date" value={fechaFirmaPromesa} onChange={(e) => setFechaFirmaPromesa(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
+                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-[#ea0029]">Inicio Cuotas Obra</label><input type="date" value={fechaInicioConstruccion} onChange={(e) => setFechaInicioConstruccion(e.target.value)} className="w-full text-xs p-2 h-10 border border-[#ea0029]/40 rounded-md outline-none focus:border-[#ea0029]" /></div>
                 </div>
 
                 {mostrarCalculadoraRefuerzos && (
                   <div className="mb-5 p-5 bg-[#415364] border border-[#21242E] rounded-xl flex gap-4">
-                     <div className="flex-1"><label className="text-[9px] font-bold text-[#dce3eb]/70 uppercase mb-1.5 block">Cuota Fija Base ($)</label><input type="number" value={cuotaBaseRapida} onChange={e => setCuotaBaseRapida(e.target.value===''? '':Number(e.target.value))} className="w-full bg-white/10 p-2.5 text-xs text-white rounded-lg outline-none"/></div>
-                     <div className="flex-1"><label className="text-[9px] font-bold text-[#dce3eb]/70 uppercase mb-1.5 block">Meses Refuerzo (Ej: 12,24)</label><input type="text" value={mesesRefuerzoRapido} onChange={e => setMesesRefuerzoRapido(e.target.value)} className="w-full bg-white/10 p-2.5 text-xs text-white rounded-lg outline-none"/></div>
-                     <button onClick={aplicarPlanRefuerzos} className="bg-[#ea0029] text-white px-6 rounded-lg text-[11px] font-bold mt-5 h-10 hover:bg-[#c90022]">Aplicar</button>
+                    <div className="flex-1"><label className="text-[9px] font-bold text-[#dce3eb]/70 uppercase mb-1.5 block">Cuota Fija Base ($)</label><input type="number" value={cuotaBaseRapida} onChange={e => setCuotaBaseRapida(e.target.value === '' ? '' : Number(e.target.value))} className="w-full bg-white/10 p-2.5 text-xs text-white rounded-lg outline-none" /></div>
+                    <div className="flex-1"><label className="text-[9px] font-bold text-[#dce3eb]/70 uppercase mb-1.5 block">Meses Refuerzo (Ej: 12,24)</label><input type="text" value={mesesRefuerzoRapido} onChange={e => setMesesRefuerzoRapido(e.target.value)} className="w-full bg-white/10 p-2.5 text-xs text-white rounded-lg outline-none" /></div>
+                    <button onClick={aplicarPlanRefuerzos} className="bg-[#ea0029] text-white px-6 rounded-lg text-[11px] font-bold mt-5 h-10 hover:bg-[#c90022]">Aplicar</button>
                   </div>
                 )}
 
                 <div className="max-h-80 overflow-y-auto border border-[#415364]/10 rounded-xl divide-y divide-[#415364]/5 custom-scrollbar bg-white">
                   <div className="flex justify-between items-center p-3 bg-neutral-50">
-                     <span className="text-[11px] font-bold text-neutral-600 w-32">Reserva Inmediata</span>
-                     <div className="flex items-center gap-4">
-                        <span className="text-xs p-1.5 font-medium text-neutral-500 w-32 text-center">{fechaReservaInf}</span>
-                        <div className="flex items-center pb-0.5 w-28 justify-end">
-                          <span className="text-xs mr-1 font-bold text-neutral-400">$</span>
-                          <span className="text-right text-sm font-bold font-mono text-neutral-700">{reservaValor.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
-                        </div>
-                     </div>
+                    <span className="text-[11px] font-bold text-neutral-600 w-32">Reserva Inmediata</span>
+                    <div className="flex items-center gap-4">
+                      <span className="text-xs p-1.5 font-medium text-neutral-500 w-32 text-center">{fechaReservaInf}</span>
+                      <div className="flex items-center pb-0.5 w-28 justify-end">
+                        <span className="text-xs mr-1 font-bold text-neutral-400">$</span>
+                        <span className="text-right text-sm font-bold font-mono text-neutral-700">{reservaValor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    </div>
                   </div>
 
                   {cronogramaCuotas.map(cuota => (
@@ -869,37 +1249,235 @@ export default function CotizadorPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-6 mt-4 border-t border-neutral-100 pt-5">
-                   <label className="flex items-center gap-2 text-xs font-bold text-[#415364] cursor-pointer hover:text-[#ea0029]">
-                     <input type="checkbox" checked={incluirPlano} onChange={e => setIncluirPlano(e.target.checked)} className="rounded text-[#ea0029] w-4 h-4" />
-                     Adjuntar Plano de la Unidad
-                   </label>
-                   <label className="flex items-center gap-2 text-xs font-bold text-[#415364] cursor-pointer hover:text-[#ea0029]">
-                     <input type="checkbox" checked={incluirFirmas} onChange={e => setIncluirFirmas(e.target.checked)} className="rounded text-[#ea0029] w-4 h-4" />
-                     Incluir Espacios para Firma
-                   </label>
-                   <label className="flex items-center gap-2 text-xs font-bold text-[#415364] cursor-pointer hover:text-[#ea0029]">
-                     <input type="checkbox" checked={incluirClima} onChange={e => setIncluirClima(e.target.checked)} className="rounded text-[#ea0029] w-4 h-4" />
-                     Incluir Climatización Estética
-                   </label>
-                   <label className="flex items-center gap-2 text-xs font-bold text-[#415364] cursor-pointer hover:text-[#ea0029]">
-                     <input type="checkbox" checked={incluirBbq} onChange={e => setIncluirBbq(e.target.checked)} className="rounded text-[#ea0029] w-4 h-4" />
-                     Incluir Área BBQ en Terraza
-                   </label>
+                  <label className="flex items-center gap-2 text-xs font-bold text-[#415364] cursor-pointer hover:text-[#ea0029]">
+                    <input type="checkbox" checked={incluirPlano} onChange={e => setIncluirPlano(e.target.checked)} className="rounded text-[#ea0029] w-4 h-4" />
+                    Adjuntar Plano de la Unidad
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-bold text-[#415364] cursor-pointer hover:text-[#ea0029]">
+                    <input type="checkbox" checked={incluirFirmas} onChange={e => setIncluirFirmas(e.target.checked)} className="rounded text-[#ea0029] w-4 h-4" />
+                    Incluir Espacios para Firma
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-bold text-[#415364] cursor-pointer hover:text-[#ea0029]">
+                    <input type="checkbox" checked={incluirClima} onChange={e => setIncluirClima(e.target.checked)} className="rounded text-[#ea0029] w-4 h-4" />
+                    Incluir Climatización Estética
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-bold text-[#415364] cursor-pointer hover:text-[#ea0029]">
+                    <input type="checkbox" checked={incluirBbq} onChange={e => setIncluirBbq(e.target.checked)} className="rounded text-[#ea0029] w-4 h-4" />
+                    Incluir Área BBQ en Terraza
+                  </label>
                 </div>
               </div>
 
             </div>
+          ) : pestañaActiva === 'resumen' ? (
+
+            /* PESTAÑA RESUMEN WHATSAPP (TARJETA VISUAL + CAPTURA AL PORTAPAPELES) */
+            <div className="bg-white rounded-2xl border border-neutral-200/60 p-5 md:p-7 shadow-sm space-y-5 animate-in fade-in">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neutral-100">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#964B36]">Cotización Express</span>
+                  <h3 className="text-base font-bold text-[#21242E]">Tarjeta Resumen para WhatsApp</h3>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => capturarResumenWhatsApp('copiar')}
+                    disabled={capturandoResumen}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm flex items-center gap-2 ${
+                      resumenCopiadoOk
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#25D366] hover:bg-[#1DA851] text-white'
+                    }`}
+                  >
+                    {capturandoResumen
+                      ? 'Capturando...'
+                      : resumenCopiadoOk
+                        ? '✓ Copiada — Pega en WhatsApp (Cmd+V)'
+                        : '📸 Copiar Imagen (WhatsApp)'}
+                  </button>
+                  <button
+                    onClick={() => capturarResumenWhatsApp('descargar')}
+                    disabled={capturandoResumen}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border border-[#21242E] text-[#21242E] hover:bg-[#21242E] hover:text-white transition-colors"
+                  >
+                    Descargar PNG
+                  </button>
+                </div>
+              </div>
+
+              {/* VISTA PREVIA DE LA TARJETA VERTICAL */}
+              <div className="bg-[#E9EEF3] rounded-2xl p-4 sm:p-8 flex justify-center">
+                <div className="w-full max-w-[460px] bg-white rounded-2xl overflow-hidden shadow-2xl border border-neutral-200 flex flex-col">
+                  {/* Header Terracota */}
+                  <div className="bg-[#964B36] px-6 py-5 text-white">
+                    <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#E8D9AD]/30">
+                      <img src={LOGO_BLANCO} alt="Arienzo Living" className="h-7 w-auto object-contain" />
+                      <div className="text-right">
+                        <span className="block text-[9px] font-bold tracking-[0.18em] text-[#E8D9AD] uppercase">Resumen de Inversión</span>
+                        <span className="block text-[10px] text-white/90 mt-0.5">Válida: {formatearFechaLegible(fechaCaducidad)}</span>
+                      </div>
+                    </div>
+                    <div className="pt-3 flex items-baseline justify-between gap-2">
+                      <h4 className="text-base font-bold tracking-tight">
+                        Unidad {propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero} · {tipologia}
+                      </h4>
+                      {clienteDataCompleta && (
+                        <span className="text-[11px] font-semibold text-[#F5E7CE] truncate max-w-[160px]">
+                          {nombreDestinatarioCorreo}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Cuerpo */}
+                  <div className="p-5 space-y-5">
+                    {/* Bloque Precio + Área + m2 */}
+                    <div className="bg-[#F9F7F5] border border-[#E6DDD1] rounded-2xl p-4 text-center">
+                      {montoDescuentoCalculado > 0 ? (
+                        <div className="flex items-center justify-center gap-2.5 mb-1">
+                          <span className="text-xs font-semibold text-neutral-400 line-through font-mono">
+                            Lista: ${precioListaOriginal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                          </span>
+                          <span className="text-[10px] font-bold bg-red-50 text-[#B94A36] px-2.5 py-0.5 rounded-full">
+                            Ahorro ${montoDescuentoCalculado.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="block text-[10px] font-bold uppercase tracking-widest text-[#964B36] mb-1">
+                          Valor Total de Venta
+                        </span>
+                      )}
+
+                      <div className="text-4xl font-black tracking-tight text-[#21242E] font-mono">
+                        ${precioTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                      </div>
+
+                      <div className={`grid ${esLocal ? 'grid-cols-2' : 'grid-cols-3'} gap-2 mt-4 pt-3.5 border-t border-[#E6DDD1]`}>
+                        <div>
+                          <span className="block text-[9px] font-bold text-neutral-500 uppercase tracking-wider">Área Total</span>
+                          <span className="text-sm font-black text-[#964B36]">{areaTotal} m²</span>
+                        </div>
+                        {!esLocal && (
+                          <div className="border-x border-[#E6DDD1]">
+                            <span className="block text-[9px] font-bold text-neutral-500 uppercase tracking-wider">Valor m²</span>
+                            <span className="text-sm font-bold text-[#21242E] font-mono">
+                              ${valorM2Lanzamiento.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                        )}
+                        <div>
+                          <span className="block text-[9px] font-bold text-neutral-500 uppercase tracking-wider">Incluye</span>
+                          <span className="text-xs font-bold text-[#21242E]">
+                            {cantidadParqueos} Parq.{bodegaAsignada && bodegaAsignada !== 'Ninguna' ? ' + Bod.' : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Barra Gráfica */}
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase tracking-widest text-[#964B36] mb-2">
+                        Estructura de Pago
+                      </span>
+                      <div className="h-3.5 w-full rounded-full overflow-hidden flex bg-neutral-100">
+                        <div style={{ width: `${pctInicialReal}%` }} className="bg-[#21242E] h-full" />
+                        <div style={{ width: `${pctEntradaReal}%` }} className="bg-[#964B36] h-full" />
+                        <div style={{ width: `${pctContraEntregaReal}%` }} className="bg-[#D1C292] h-full" />
+                      </div>
+                      <div className="flex flex-wrap justify-between gap-2 mt-2 text-[10px] font-bold text-[#415364]">
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-[#21242E]" />
+                          {Number(pctInicialReal.toFixed(1))}% Inicial
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-[#964B36]" />
+                          {Number(pctEntradaReal.toFixed(1))}% Obra ({mesesConstruccion}m)
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-[#D1C292]" />
+                          {Number(pctContraEntregaReal.toFixed(1))}% Entrega
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 4 Tarjetas de Números */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="border border-neutral-200 rounded-xl p-3.5 bg-white">
+                        <div className="flex justify-between items-center text-[9px] font-bold uppercase">
+                          <span className="text-neutral-500">1. Reserva</span>
+                          <span className="text-[#964B36]">{Number(pctReservaReal.toFixed(1))}%</span>
+                        </div>
+                        <div className="text-xl font-black text-[#21242E] font-mono mt-1.5">
+                          ${reservaValor.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                        </div>
+                        <p className="text-[10px] text-neutral-500 mt-1">Bloqueo inmediato</p>
+                      </div>
+
+                      <div className="border border-neutral-200 rounded-xl p-3.5 bg-white">
+                        <div className="flex justify-between items-center text-[9px] font-bold uppercase">
+                          <span className="text-neutral-500">2. Promesa</span>
+                          <span className="text-[#964B36]">{Number(pctFirmaReal.toFixed(1))}%</span>
+                        </div>
+                        <div className="text-xl font-black text-[#21242E] font-mono mt-1.5">
+                          ${saldoFirmaPromesa.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                        </div>
+                        <p className="text-[10px] text-neutral-500 mt-1">
+                          {mesesInicial > 1 && saldoFirmaPromesa > 0
+                            ? `${mesesInicial} pagos de $${cuotaInicialMensual.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+                            : `Completa ${Number(pctInicialReal.toFixed(1))}% inicial`}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl p-3.5 bg-[#964B36] text-white shadow-md">
+                        <div className="flex justify-between items-center text-[9px] font-bold uppercase">
+                          <span className="text-[#E8D9AD]">3. Obra ({mesesConstruccion}m)</span>
+                          <span>{Number(pctEntradaReal.toFixed(1))}%</span>
+                        </div>
+                        <div className="text-xl font-black font-mono mt-1.5">
+                          ${entradaDiferirTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                        </div>
+                        <div className="mt-1.5 bg-white/15 rounded-lg px-2 py-1 text-[10px] font-bold">
+                          {entradaDiferirTotal > 0
+                            ? `${mesesConstruccion} cuotas de $${cuotaMensualObra.toLocaleString('en-US', { maximumFractionDigits: 0 })}/mes`
+                            : 'Sin cuotas en obra'}
+                        </div>
+                      </div>
+
+                      <div className="border border-neutral-200 rounded-xl p-3.5 bg-white">
+                        <div className="flex justify-between items-center text-[9px] font-bold uppercase">
+                          <span className="text-neutral-500">4. Entrega</span>
+                          <span className="text-[#964B36]">{Number(pctContraEntregaReal.toFixed(1))}%</span>
+                        </div>
+                        <div className="text-xl font-black text-[#21242E] font-mono mt-1.5">
+                          ${contraEntrega.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                        </div>
+                        <p className="text-[10px] text-neutral-500 mt-1">Crédito o pago directo</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pie */}
+                  <div className="bg-[#21242E] px-5 py-3.5 flex items-center justify-between text-white">
+                    <div>
+                      <p className="text-xs font-bold leading-tight">{nombreAsesor}</p>
+                      <p className="text-[10px] text-neutral-300">Arienzo Living · Barbasquillo, Manta</p>
+                    </div>
+                    <span className="text-[10px] font-bold text-[#E8D9AD] tracking-wider">arienzoliving.com</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
           ) : pestañaActiva === 'previsualizar' ? (
-            
+
             /* PESTAÑA DE PREVISUALIZAR PDF (CONTENEDOR ESCALABLE CENTRADO) */
             <div className="bg-[#525659] w-full rounded-2xl shadow-inner border border-[#415364]/30 overflow-auto h-[80vh] custom-scrollbar flex justify-center items-start pt-10">
               <div className="origin-top scale-[0.55] sm:scale-75 md:scale-90 xl:scale-100 print:scale-100 transition-transform pb-20">
                 <div id="plantilla-pdf-arienzo" className="flex flex-col gap-10 print:gap-0 shrink-0" style={{ width: '210mm' }}>
-                  
+
                   {/* PÁGINA 1: PROPUESTA FINANCIERA */}
                   <div style={{ width: '210mm', height: '297mm', minWidth: '210mm', minHeight: '297mm' }} className="pdf-page-container bg-white text-neutral-900 shadow-2xl relative flex flex-col mx-auto shrink-0 print:shadow-none">
                     <div className="px-10 pt-10 flex flex-col flex-1">
-                      
+
                       {/* Cabecera Logo y Fecha con bordes redondeados */}
                       <div className="bg-[#B94A36] px-8 py-5 flex justify-between items-center mb-6 shrink-0 rounded-[8px]">
                         <img src={LOGO_BLANCO} alt="Arienzo Living" className="h-10 w-auto object-contain" />
@@ -941,7 +1519,7 @@ export default function CotizadorPage() {
                           {!esLocal && (
                             <div className="flex-[1.2] text-center px-2">
                               <span className="text-[8px] text-neutral-500 uppercase block mb-1 font-bold">Valor m²</span>
-                              <span className="font-bold text-[#415364] font-mono text-sm">${valorM2Lanzamiento.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                              <span className="font-bold text-[#415364] font-mono text-sm">${valorM2Lanzamiento.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             </div>
                           )}
                         </div>
@@ -964,14 +1542,14 @@ export default function CotizadorPage() {
                               <td className="py-1.5 text-neutral-600 font-light">Valor del Departamento (Pre Lanzamiento)</td>
                               <td className="py-1.5 text-center text-neutral-400">—</td>
                               <td className="py-1.5 text-center text-neutral-400">—</td>
-                              <td className="py-1.5 text-right font-mono font-bold">${precioDeptoPreLanzamiento.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                              <td className="py-1.5 text-right font-mono font-bold">${precioDeptoPreLanzamiento.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                             {!esLocal && (
                               <tr>
                                 <td className="py-1.5 text-neutral-600 font-light">(+) Valor Parqueo y Bodega (Pre Lanzamiento)</td>
                                 <td className="py-1.5 text-center text-neutral-400">—</td>
                                 <td className="py-1.5 text-center text-neutral-400">—</td>
-                                <td className="py-1.5 text-right font-mono font-bold">${valAnexosPreLanzamiento.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                <td className="py-1.5 text-right font-mono font-bold">${valAnexosPreLanzamiento.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                               </tr>
                             )}
                             {montoDescuentoCalculado > 0 && (
@@ -979,69 +1557,69 @@ export default function CotizadorPage() {
                                 <td className="py-1.5 pl-2 italic">(-) Descuento Especial {motivoDescuento && `(${motivoDescuento})`}</td>
                                 <td className="py-1.5 text-center text-red-700">—</td>
                                 <td className="py-1.5 text-center font-medium">{tipoDescuento === 'porcentaje' ? `${valorDescuento}%` : 'Fijo'}</td>
-                                <td className="py-1.5 text-right font-mono font-bold">-${montoDescuentoCalculado.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                <td className="py-1.5 text-right font-mono font-bold">-${montoDescuentoCalculado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                               </tr>
                             )}
                             <tr className="bg-neutral-50/50 font-bold border-y-2 border-neutral-200">
                               <td className="py-2"><span className="text-neutral-600 mr-1">(=)</span> Valor Total de Venta</td>
                               <td className="py-2 text-center text-neutral-400">—</td>
                               <td className="py-2 text-center text-neutral-500 font-bold">100%</td>
-                              <td className="py-2 text-right font-mono text-[13px]">${precioTotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                              <td className="py-2 text-right font-mono text-[13px]">${precioTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                             <tr>
                               <td className="py-1.5 pl-3">↳ Reserva para Bloqueo</td>
                               <td className="py-1.5 text-center text-neutral-500 font-bold">Inmediato</td>
                               <td className="py-1.5 text-center text-neutral-500 font-bold">{Number(pctReservaReal.toFixed(1))}%</td>
-                              <td className="py-1.5 text-right font-mono">${reservaValor.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                              <td className="py-1.5 text-right font-mono">${reservaValor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                             <tr>
                               <td className="py-1.5 pl-3">↳ Abono Inicial Promesa {mesesInicial > 1 ? `(Diferido en ${mesesInicial} meses)` : ''}</td>
                               <td className="py-1.5 text-center text-neutral-500">{mesesInicial > 1 ? `${mesesInicial} pagos` : (incluirFechas ? formatearFechaLegible(fechaFirmaPromesa) : 'Plazo Convenido')}</td>
                               <td className="py-1.5 text-center text-neutral-500 font-bold">{Number(pctFirmaReal.toFixed(1))}%</td>
-                              <td className="py-1.5 text-right font-mono">${saldoFirmaPromesa.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                              <td className="py-1.5 text-right font-mono">${saldoFirmaPromesa.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                             <tr>
                               <td className="py-1.5 pl-3 font-bold text-[#415364]">↳ Diferido Construcción</td>
                               <td className="py-1.5 text-center text-neutral-500">Durante Obra</td>
                               <td className="py-1.5 text-center text-neutral-500 font-bold">{Number(pctEntradaReal.toFixed(1))}%</td>
-                              <td className="py-1.5 text-right font-bold font-mono text-[#415364]">${entradaDiferirTotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                              <td className="py-1.5 text-right font-bold font-mono text-[#415364]">${entradaDiferirTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                             <tr>
                               <td className="py-2 pl-3 font-bold text-[#B94A36] text-[12px]">↳ Saldo Contra Entrega</td>
                               <td className="py-2 text-center text-[#B94A36]">A la entrega física</td>
                               <td className="py-2 text-center text-[#B94A36] font-bold">{Number(pctContraEntregaReal.toFixed(1))}%</td>
-                              <td className="py-2 text-right font-bold text-[#B94A36] font-mono text-[13px]">${contraEntrega.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                              <td className="py-2 text-right font-bold text-[#B94A36] font-mono text-[13px]">${contraEntrega.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                           </tbody>
                         </table>
                         <p className="text-[8px] text-neutral-400 mt-2 italic">* Nota: El Valor Total de Venta detallado ya considera un 5% de descuento por etapa de pre-lanzamiento respecto al precio de lista estándar.</p>
                       </div>
-                      
+
                       {/* CRONOGRAMA DE PAGOS */}
                       {entradaDiferirTotal > 0 && (
                         <div className="shrink-0 mb-4">
                           <h4 className="text-[10px] font-bold uppercase tracking-widest text-[#B94A36] mb-1.5">CRONOGRAMA DE PAGOS (CONSTRUCCIÓN)</h4>
                           <div className="bg-neutral-50/50 border border-neutral-200/60 rounded-[8px] p-3 flex gap-4">
-                             <div className="flex-1">
-                               <table className="w-full text-left text-[9px]">
-                                 <thead><tr className="border-b border-neutral-300 text-neutral-400 uppercase tracking-wider"><th className="pb-1">Concepto</th><th className="pb-1">Fecha</th><th className="pb-1 text-right">Valor</th></tr></thead>
-                                 <tbody className="divide-y divide-neutral-100">
-                                   {columnaPagosIzq.map((c) => (
-                                     <tr key={c.id}><td className="py-0.5 font-medium text-neutral-500">{c.label}</td><td className="py-0.5 text-neutral-700">{formatearFechaLegible(c.date)}</td><td className="py-0.5 text-right font-mono font-bold text-neutral-800">${c.amount.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td></tr>
-                                   ))}
-                                 </tbody>
-                               </table>
-                             </div>
-                             <div className="flex-1">
-                               <table className="w-full text-left text-[9px]">
-                                 <thead><tr className="border-b border-neutral-300 text-neutral-400 uppercase tracking-wider"><th className="pb-1">Concepto</th><th className="pb-1">Fecha</th><th className="pb-1 text-right">Valor</th></tr></thead>
-                                 <tbody className="divide-y divide-neutral-100">
-                                   {columnaPagosDer.map((c) => (
-                                     <tr key={c.id}><td className="py-0.5 font-medium text-neutral-500">{c.label}</td><td className="py-0.5 text-neutral-700">{formatearFechaLegible(c.date)}</td><td className="py-0.5 text-right font-mono font-bold text-neutral-800">${c.amount.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td></tr>
-                                   ))}
-                                 </tbody>
-                               </table>
-                             </div>
+                            <div className="flex-1">
+                              <table className="w-full text-left text-[9px]">
+                                <thead><tr className="border-b border-neutral-300 text-neutral-400 uppercase tracking-wider"><th className="pb-1">Concepto</th><th className="pb-1">Fecha</th><th className="pb-1 text-right">Valor</th></tr></thead>
+                                <tbody className="divide-y divide-neutral-100">
+                                  {columnaPagosIzq.map((c) => (
+                                    <tr key={c.id}><td className="py-0.5 font-medium text-neutral-500">{c.label}</td><td className="py-0.5 text-neutral-700">{formatearFechaLegible(c.date)}</td><td className="py-0.5 text-right font-mono font-bold text-neutral-800">${c.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                            <div className="flex-1">
+                              <table className="w-full text-left text-[9px]">
+                                <thead><tr className="border-b border-neutral-300 text-neutral-400 uppercase tracking-wider"><th className="pb-1">Concepto</th><th className="pb-1">Fecha</th><th className="pb-1 text-right">Valor</th></tr></thead>
+                                <tbody className="divide-y divide-neutral-100">
+                                  {columnaPagosDer.map((c) => (
+                                    <tr key={c.id}><td className="py-0.5 font-medium text-neutral-500">{c.label}</td><td className="py-0.5 text-neutral-700">{formatearFechaLegible(c.date)}</td><td className="py-0.5 text-right font-mono font-bold text-neutral-800">${c.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
                           </div>
                         </div>
                       )}
@@ -1063,16 +1641,16 @@ export default function CotizadorPage() {
 
                       {/* FIRMAS UBICADAS Y SEPARADAS */}
                       {incluirFirmas && (
-                         <div className="mt-auto mb-4 pt-6 shrink-0 flex justify-between items-end px-4">
-                            <div className="w-[40%] text-center border-t border-neutral-400 pt-2">
-                               <p className="text-[11px] font-bold text-neutral-800 uppercase m-0">{nombreAsesor}</p>
-                               <p className="text-[9px] text-neutral-500 m-0 mt-0.5">Asesor Comercial Arienzo</p>
-                            </div>
-                            <div className="w-[40%] text-center border-t border-neutral-400 pt-2">
-                               <p className="text-[11px] font-bold text-neutral-800 uppercase m-0">{nombreDestinatarioCorreo}</p>
-                               <p className="text-[9px] text-neutral-500 m-0 mt-0.5">Firma Inversionista</p>
-                            </div>
-                         </div>
+                        <div className="mt-auto mb-4 pt-6 shrink-0 flex justify-between items-end px-4">
+                          <div className="w-[40%] text-center border-t border-neutral-400 pt-2">
+                            <p className="text-[11px] font-bold text-neutral-800 uppercase m-0">{nombreAsesor}</p>
+                            <p className="text-[9px] text-neutral-500 m-0 mt-0.5">Asesor Comercial Arienzo</p>
+                          </div>
+                          <div className="w-[40%] text-center border-t border-neutral-400 pt-2">
+                            <p className="text-[11px] font-bold text-neutral-800 uppercase m-0">{nombreDestinatarioCorreo}</p>
+                            <p className="text-[9px] text-neutral-500 m-0 mt-0.5">Firma Inversionista</p>
+                          </div>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1081,83 +1659,83 @@ export default function CotizadorPage() {
                   {incluirPlano && (
                     <div style={{ width: '210mm', height: '297mm', minWidth: '210mm', minHeight: '297mm' }} className="pdf-page-container bg-white text-neutral-900 shadow-2xl relative flex flex-col overflow-hidden shrink-0 mx-auto print:shadow-none">
                       <div className="px-10 py-10 flex flex-col h-full">
-                         <div className="flex-1 flex flex-col border border-neutral-300 rounded-[12px] overflow-hidden shadow-sm bg-white">
-                            
-                            <div className="flex h-[150px] shrink-0 bg-white border-b border-neutral-200">
-                               <div className="w-[230px] h-full shrink-0 bg-[#181A20]">
-                                  <img src={RENDER_FACHADA} className="w-full h-full object-cover" alt="Fachada Arienzo" />
-                               </div>
-                               <div className="flex-1 pl-8 pr-6 flex flex-col justify-center text-left">
-                                  <h3 className="text-[15px] font-bold tracking-widest uppercase text-[#B94A36]">DISEÑO ARQUITECTÓNICO</h3>
-                                  <p className="text-[11px] mt-0.5 font-bold tracking-wider text-neutral-800">Unidad {propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero} | {tipologia}</p>
-                                  <p className="text-[9.5px] text-neutral-600 leading-snug mt-2 text-justify">
-                                    Un diseño arquitectónico exclusivo y minuciosamente pensado por el prestigioso estudio Diez+Muller, uno de los más reconocidos del país. Cada espacio ha sido concebido para ofrecer un estilo de vida superior, destacando una distribución inteligente y una selección de acabados de excelente calidad.
-                                  </p>
-                               </div>
-                            </div>
+                        <div className="flex-1 flex flex-col border border-neutral-300 rounded-[12px] overflow-hidden shadow-sm bg-white">
 
-                            {/* Fila de Íconos de Supabase */}
-                            <div className="bg-[#F9F7F5] px-4 py-3.5 grid grid-cols-7 gap-1 items-center shrink-0 border-b border-neutral-200">
-                               <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
-                                  <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/area.png" alt="Área Total" className="w-[22px] h-[22px] object-contain" />
-                                  <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">ÁREA TOTAL</span>
-                                  <span className="text-[10px] font-black text-[#B94A36]">{areaTotal} m²</span>
-                               </div>
-                               <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
-                                  <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/dormitorio.png" alt="Dormitorios" className="w-[22px] h-[22px] object-contain" />
-                                  <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">DORMITORIOS</span>
-                                  <span className="text-[10px] font-bold text-[#21242E]">{numHabitaciones}</span>
-                               </div>
-                               <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
-                                  <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/ducha.png" alt="Baños" className="w-[22px] h-[22px] object-contain" />
-                                  <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">BAÑOS</span>
-                                  <span className="text-[10px] font-bold text-[#21242E]">{numBanos}</span>
-                               </div>
-                               <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
-                                  <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/lavadora.png" alt="Lavandería" className="w-[22px] h-[22px] object-contain" />
-                                  <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">LAVANDERÍA</span>
-                                  <span className="text-[10px] font-bold text-[#21242E]">Sí</span>
-                               </div>
-                               <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
-                                  <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/terraza.png" alt="Terraza" className="w-[22px] h-[22px] object-contain" />
-                                  <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">TERRAZA</span>
-                                  <span className="text-[10px] font-bold text-[#21242E]">Sí</span>
-                               </div>
-                               <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
-                                  <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/garaje.png" alt="Parqueos" className="w-[22px] h-[22px] object-contain" />
-                                  <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">PARQUEOS</span>
-                                  <span className="text-[10px] font-bold text-[#21242E]">{cantidadParqueos}</span>
-                               </div>
-                               <div className="flex flex-col items-center gap-1.5">
-                                  <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/bodega.png" alt="Bodega" className="w-[22px] h-[22px] object-contain" />
-                                  <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">BODEGA</span>
-                                  <span className="text-[10px] font-bold text-[#21242E]">{bodegaAsignada && bodegaAsignada.toLowerCase() !== 'ninguna' ? 'Sí' : 'No'}</span>
-                               </div>
+                          <div className="flex h-[150px] shrink-0 bg-white border-b border-neutral-200">
+                            <div className="w-[230px] h-full shrink-0 bg-[#181A20]">
+                              <img src={RENDER_FACHADA} className="w-full h-full object-cover" alt="Fachada Arienzo" />
                             </div>
+                            <div className="flex-1 pl-8 pr-6 flex flex-col justify-center text-left">
+                              <h3 className="text-[15px] font-bold tracking-widest uppercase text-[#B94A36]">DISEÑO ARQUITECTÓNICO</h3>
+                              <p className="text-[11px] mt-0.5 font-bold tracking-wider text-neutral-800">Unidad {propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero} | {tipologia}</p>
+                              <p className="text-[9.5px] text-neutral-600 leading-snug mt-2 text-justify">
+                                Un diseño arquitectónico exclusivo y minuciosamente pensado por el prestigioso estudio Diez+Muller, uno de los más reconocidos del país. Cada espacio ha sido concebido para ofrecer un estilo de vida superior, destacando una distribución inteligente y una selección de acabados de excelente calidad.
+                              </p>
+                            </div>
+                          </div>
 
-                            <div className="flex-1 flex items-center justify-center p-6 relative bg-white">
-                               <div className="w-full h-full max-h-[110mm] flex items-center justify-center">
-                                  <img src={urlPlanoAsignado} alt="Plano Arienzo" className="max-w-[75%] max-h-full object-contain mix-blend-multiply" />
-                               </div>
+                          {/* Fila de Íconos de Supabase */}
+                          <div className="bg-[#F9F7F5] px-4 py-3.5 grid grid-cols-7 gap-1 items-center shrink-0 border-b border-neutral-200">
+                            <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
+                              <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/area.png" alt="Área Total" className="w-[22px] h-[22px] object-contain" />
+                              <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">ÁREA TOTAL</span>
+                              <span className="text-[10px] font-black text-[#B94A36]">{areaTotal} m²</span>
                             </div>
+                            <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
+                              <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/dormitorio.png" alt="Dormitorios" className="w-[22px] h-[22px] object-contain" />
+                              <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">DORMITORIOS</span>
+                              <span className="text-[10px] font-bold text-[#21242E]">{numHabitaciones}</span>
+                            </div>
+                            <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
+                              <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/ducha.png" alt="Baños" className="w-[22px] h-[22px] object-contain" />
+                              <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">BAÑOS</span>
+                              <span className="text-[10px] font-bold text-[#21242E]">{numBanos}</span>
+                            </div>
+                            <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
+                              <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/lavadora.png" alt="Lavandería" className="w-[22px] h-[22px] object-contain" />
+                              <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">LAVANDERÍA</span>
+                              <span className="text-[10px] font-bold text-[#21242E]">Sí</span>
+                            </div>
+                            <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
+                              <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/terraza.png" alt="Terraza" className="w-[22px] h-[22px] object-contain" />
+                              <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">TERRAZA</span>
+                              <span className="text-[10px] font-bold text-[#21242E]">Sí</span>
+                            </div>
+                            <div className="flex flex-col items-center gap-1.5 border-r border-neutral-300">
+                              <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/garaje.png" alt="Parqueos" className="w-[22px] h-[22px] object-contain" />
+                              <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">PARQUEOS</span>
+                              <span className="text-[10px] font-bold text-[#21242E]">{cantidadParqueos}</span>
+                            </div>
+                            <div className="flex flex-col items-center gap-1.5">
+                              <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/iconos/bodega.png" alt="Bodega" className="w-[22px] h-[22px] object-contain" />
+                              <span className="text-[6.5px] font-bold text-neutral-500 uppercase tracking-widest">BODEGA</span>
+                              <span className="text-[10px] font-bold text-[#21242E]">{bodegaAsignada && bodegaAsignada.toLowerCase() !== 'ninguna' ? 'Sí' : 'No'}</span>
+                            </div>
+                          </div>
 
-                            {/* Especificaciones */}
-                            <div className="px-8 py-5 bg-[#F9F7F5] shrink-0 border-t border-neutral-200">
-                               <h4 className="text-[9px] font-bold uppercase tracking-widest text-[#B94A36] mb-2.5">RESUMEN DE ESPECIFICACIONES TÉCNICAS Y EQUIPAMIENTO</h4>
-                               <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-[7.5px] text-neutral-700 leading-tight">
-                                  <p><strong className="text-neutral-900 uppercase">ACABADOS INTERIORES:</strong> Pisos de porcelanato importado rectificado de 60 x 120 cm, paredes lisas con revestimientos decorativos y puertas de madera con chapa natural lacada de 2,30 m de altura.</p>
-                                  <p><strong className="text-neutral-900 uppercase">COCINA Y CLÓSETS:</strong> Anaqueles y clósets de marca reconocida especializada en mobiliario arquitectónico, con herrajes de cierre suave. Mesones de piedra sinterizada y fregadero de acero inoxidable de dos pozos, tipo undercounter.</p>
-                                  <p><strong className="text-neutral-900 uppercase">BAÑOS Y GRIFERÍA:</strong> Mesones de piedra sinterizada, muebles modulares de marca especializada, lavamanos y grifería de línea alta FV, Briggs o similar.</p>
-                                  <p><strong className="text-neutral-900 uppercase">VENTANERÍA Y PASAMANOS:</strong> Ventanas de aluminio anodizado color café, con vidrio claro y sistema de apertura proyectable. Pasamanos de vidrio templado con anclaje inferior.</p>
-                                  <p><strong className="text-neutral-900 uppercase">ÁREAS COMUNALES Y SERVICIOS:</strong> Área social con piscina, zona de barbacoa (BBQ), espacios de living, gimnasio y locales comerciales de servicio en planta baja.</p>
-                                  <p><strong className="text-neutral-900 uppercase">EQUIPAMIENTO DEL EDIFICIO:</strong> Generador eléctrico, ascensor, paneles solares, lobby 24/7 y cámaras CCTV.</p>
-                               </div>
+                          <div className="flex-1 flex items-center justify-center p-6 relative bg-white">
+                            <div className="w-full h-full max-h-[110mm] flex items-center justify-center">
+                              <img src={urlPlanoAsignado} alt="Plano Arienzo" className="max-w-[75%] max-h-full object-contain mix-blend-multiply" />
                             </div>
+                          </div>
 
-                            <div className="bg-[#B94A36] h-[55px] flex justify-center items-center shrink-0">
-                               <img src={LOGO_BLANCO} alt="Arienzo Living" className="h-[22px] w-auto object-contain opacity-95" />
+                          {/* Especificaciones */}
+                          <div className="px-8 py-5 bg-[#F9F7F5] shrink-0 border-t border-neutral-200">
+                            <h4 className="text-[9px] font-bold uppercase tracking-widest text-[#B94A36] mb-2.5">RESUMEN DE ESPECIFICACIONES TÉCNICAS Y EQUIPAMIENTO</h4>
+                            <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-[7.5px] text-neutral-700 leading-tight">
+                              <p><strong className="text-neutral-900 uppercase">ACABADOS INTERIORES:</strong> Pisos de porcelanato importado rectificado de 60 x 120 cm, paredes lisas con revestimientos decorativos y puertas de madera con chapa natural lacada de 2,30 m de altura.</p>
+                              <p><strong className="text-neutral-900 uppercase">COCINA Y CLÓSETS:</strong> Anaqueles y clósets de marca reconocida especializada en mobiliario arquitectónico, con herrajes de cierre suave. Mesones de piedra sinterizada y fregadero de acero inoxidable de dos pozos, tipo undercounter.</p>
+                              <p><strong className="text-neutral-900 uppercase">BAÑOS Y GRIFERÍA:</strong> Mesones de piedra sinterizada, muebles modulares de marca especializada, lavamanos y grifería de línea alta FV, Briggs o similar.</p>
+                              <p><strong className="text-neutral-900 uppercase">VENTANERÍA Y PASAMANOS:</strong> Ventanas de aluminio anodizado color café, con vidrio claro y sistema de apertura proyectable. Pasamanos de vidrio templado con anclaje inferior.</p>
+                              <p><strong className="text-neutral-900 uppercase">ÁREAS COMUNALES Y SERVICIOS:</strong> Área social con piscina, zona de barbacoa (BBQ), espacios de living, gimnasio y locales comerciales de servicio en planta baja.</p>
+                              <p><strong className="text-neutral-900 uppercase">EQUIPAMIENTO DEL EDIFICIO:</strong> Generador eléctrico, ascensor, paneles solares, lobby 24/7 y cámaras CCTV.</p>
                             </div>
-                         </div>
+                          </div>
+
+                          <div className="bg-[#B94A36] h-[55px] flex justify-center items-center shrink-0">
+                            <img src={LOGO_BLANCO} alt="Arienzo Living" className="h-[22px] w-auto object-contain opacity-95" />
+                          </div>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1175,11 +1753,11 @@ export default function CotizadorPage() {
               <h2 className="text-[11px] font-bold text-[#ea0029] uppercase tracking-widest mb-3 border-b border-neutral-100 pb-2">Resumen Financiero</h2>
               {montoDescuentoCalculado > 0 && (
                 <div className="text-[11px] text-[#415364]/40 line-through font-mono font-bold mb-1">
-                  Lista Base: {"$"}{precioListaOriginal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                  Lista Base: {"$"}{precioListaOriginal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               )}
               <div className="text-4xl font-bold tracking-tight text-[#415364] font-mono">
-                {"$"}{precioTotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                {"$"}{precioTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#415364]/50 mt-1">Valor Total de Venta de la Unidad</p>
             </div>
@@ -1187,48 +1765,62 @@ export default function CotizadorPage() {
             <div className="space-y-4 pt-5 border-t border-[#415364]/10 text-sm flex-1">
               <div className="flex justify-between items-center">
                 <span className="text-[11px] font-bold text-[#415364] uppercase tracking-wider">Cuota Inicial ({Number(pctInicialReal.toFixed(1))}%)</span>
-                <span className="font-bold text-[#415364] font-mono">{"$"}{cuotaInicialTotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                <span className="font-bold text-[#415364] font-mono">{"$"}{cuotaInicialTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
               <div className="flex justify-between pl-4 text-[11px] text-[#415364]/70 border-l-2 border-[#ea0029]/30 font-medium">
                 <span>Reserva Inmediata:</span>
-                <span className="font-mono font-bold">{"$"}{reservaValor.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                <span className="font-mono font-bold">{"$"}{reservaValor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
               <div className="flex justify-between pl-4 text-[11px] text-[#415364]/70 border-l-2 border-[#ea0029]/30 font-medium">
                 <span>Firma de Promesa:</span>
                 <span className="font-mono font-bold text-[#415364]">
-                  {"$"}{saldoFirmaPromesa > 0 ? saldoFirmaPromesa.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '0.00'}
+                  {"$"}{saldoFirmaPromesa > 0 ? saldoFirmaPromesa.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
                 </span>
               </div>
-              
+
               {mesesInicial > 1 && saldoFirmaPromesa > 0 && (
                 <div className="flex justify-between pl-4 pr-3 py-2 text-[10px] font-bold text-[#ea0029] bg-[#ea0029]/5 rounded-lg border border-[#ea0029]/10">
                   <span>↳ Dividido en {mesesInicial} pagos:</span>
-                  <span className="font-mono">{"$"}{cuotaInicialMensual.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} c/u</span>
+                  <span className="font-mono">{"$"}{cuotaInicialMensual.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} c/u</span>
                 </div>
               )}
-              
+
               <div className="flex justify-between items-center border-t border-[#415364]/10 pt-4">
                 <span className="text-[11px] font-bold text-[#415364] uppercase tracking-wider">Diferido Obra ({Number(pctEntradaReal.toFixed(1))}%)</span>
-                <span className="font-bold text-[#415364] font-mono">{"$"}{entradaDiferirTotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                <span className="font-bold text-[#415364] font-mono">{"$"}{entradaDiferirTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
-              
+
               {entradaDiferirTotal > 0 && (
                 <div className="flex justify-between text-[11px] text-[#415364]/60 font-medium bg-[#dce3eb]/30 px-3 py-2 rounded-lg border border-[#415364]/5">
                   <span>{mesesConstruccion} cuotas promedio de:</span>
                   <span className="font-mono font-bold">
-                    {"$"}{(entradaDiferirTotal / mesesConstruccion).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                    {"$"}{cuotaMensualObra.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
               )}
-              
+
               <div className="flex justify-between items-center border-t-2 border-[#21242E] pt-4 mt-2">
                 <span className="text-[12px] font-bold text-[#21242E] uppercase tracking-widest">Contra Entrega ({Number(pctContraEntregaReal.toFixed(1))}%)</span>
-                <span className="font-bold text-[#21242E] text-lg font-mono">{"$"}{contraEntrega.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                <span className="font-bold text-[#21242E] text-lg font-mono">{"$"}{contraEntrega.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             </div>
 
             {propiedadSeleccionada && (
               <div className="space-y-3 pt-6 border-t border-[#415364]/10 mt-auto">
+                <button
+                  onClick={() => {
+                    setPestañaActiva('resumen');
+                    capturarResumenWhatsApp('copiar');
+                  }}
+                  disabled={capturandoResumen}
+                  className={`w-full rounded-xl p-3 text-[10px] font-bold uppercase tracking-widest transition-colors flex items-center justify-center gap-2 shadow-sm ${
+                    resumenCopiadoOk
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#964B36] hover:bg-[#7d3e2c] text-white'
+                  }`}
+                >
+                  {resumenCopiadoOk ? '✓ Imagen Copiada (Pega en WA)' : '📸 Capturar Resumen WhatsApp'}
+                </button>
                 <div className="grid grid-cols-2 gap-3">
                   <button onClick={descargarPdfComercial} disabled={generandoPdf} className="w-full bg-white border-2 border-[#21242E] text-[#21242E] rounded-xl p-3 text-[10px] font-bold uppercase tracking-widest hover:bg-[#21242E] hover:text-white transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5">
                     <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>
