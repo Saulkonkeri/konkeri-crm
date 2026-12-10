@@ -106,7 +106,7 @@ const CALENDLY_URL = 'https://calendly.com/saul-intriago/asesoria-inmobiliaria';
 const WHATSAPP_ARIENZO = '593959520325';
 const LOGO_BLANCO = 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-blanco.svg';
 
-type TipoMensajeRapido = 'bienvenida' | 'precios' | 'agendar' | 'campana';
+type TipoMensajeRapido = 'bienvenida' | 'precios' | 'forma_pago' | 'agendar' | 'seguimiento' | 'campana';
 type TipoListaPrecio = 'lista1' | 'lista0';
 
 interface ClienteBasico {
@@ -223,9 +223,11 @@ export default function ModalRespuestaRapida({
   const [notaExtraCorreo, setNotaExtraCorreo] = useState('');
   const [enviandoCorreo, setEnviandoCorreo] = useState(false);
   const [correoEnviadoOk, setCorreoEnviadoOk] = useState(false);
+  const [copiadoOk, setCopiadoOk] = useState(false);
   const [canalMovil, setCanalMovil] = useState<'whatsapp' | 'correo'>('whatsapp');
 
   const primerNombre = (cliente.nombres || '').trim().split(' ')[0] || 'Cliente';
+  const primerNombreRemitente = (nombreRemitente || 'Saúl').trim().split(' ')[0] || 'Saúl';
   const modeloActivo = useMemo(
     () => MODELOS_ARIENZO.find((m) => m.id === modeloId) || MODELOS_ARIENZO[0],
     [modeloId]
@@ -288,7 +290,6 @@ export default function ModalRespuestaRapida({
       }
     });
 
-    // Ordenar disponibles de menor a mayor precio
     Object.keys(mapa).forEach((key) => {
       mapa[key].disponibles.sort((a, b) => Number(a.precio || 0) - Number(b.precio || 0));
     });
@@ -302,7 +303,15 @@ export default function ModalRespuestaRapida({
     precioMinBase: null,
   };
 
-  const modeloAgotado = !cargandoInventario && infoModeloActivo.totalUnidades > 0 && infoModeloActivo.disponibles.length === 0;
+  const modeloAgotado =
+    !cargandoInventario && infoModeloActivo.totalUnidades > 0 && infoModeloActivo.disponibles.length === 0;
+
+  // Referencia rápida para el asesor (25% diferido en 26 meses)
+  const cuotaReferencialMensual = useMemo(() => {
+    const num = Number(precioEditado);
+    if (!num || Number.isNaN(num)) return null;
+    return Math.round((num * 0.25) / 26);
+  }, [precioEditado]);
 
   // Sincronizar precio automático cuando cambia modelo, lista o inventario
   useEffect(() => {
@@ -347,15 +356,27 @@ export default function ModalRespuestaRapida({
         setNotaExtraCorreo('');
       } else if (tipoMensaje === 'precios') {
         setTextoWhatsApp(
-          `Con gusto, ${primerNombre}. En Arienzo Living estamos en etapa en planos (entrega en 26 meses) con departamentos desde $129.000 (1 dormitorio) hasta $300.000 (3 dormitorios), y la entrada se difiere durante la construcción. ¿Qué presupuesto aproximado o número de dormitorios tiene en mente para mostrarle las 2 mejores opciones?`
+          `Con gusto, ${primerNombre}. En Arienzo Living estamos en etapa en planos (entrega en 26 meses) con departamentos desde $129.000 (1 dormitorio) hasta $270.000 (3 dormitorios), y la entrada se difiere durante la construcción. ¿Qué presupuesto aproximado o número de dormitorios tiene en mente para mostrarle las 2 mejores opciones?`
         );
         setAsuntoCorreo('Rangos de inversión · Arienzo Living, Barbasquillo');
+        setNotaExtraCorreo('');
+      } else if (tipoMensaje === 'forma_pago') {
+        setTextoWhatsApp(
+          `Claro, ${primerNombre}. Al estar en etapa en planos (entrega en 26 meses), la estructura es muy cómoda: se bloquea la unidad con $2.500 de reserva, se completa una cuota inicial a la firma de promesa, el saldo de entrada se difiere en cuotas mensuales durante la construcción y el resto se paga contra entrega o con crédito hipotecario.\n\n¿Con qué cuota mensual aproximada se sentiría cómodo para armarle una proyección personalizada?`
+        );
+        setAsuntoCorreo('Forma de pago y financiamiento · Arienzo Living');
         setNotaExtraCorreo('');
       } else if (tipoMensaje === 'agendar') {
         setTextoWhatsApp(
           `Perfecto, ${primerNombre}. Para mostrarle la disponibilidad en vivo, revisar los planos a detalle y armar una corrida a su medida, podemos hacer una presentación rápida de 15 minutos por Zoom o en nuestra oficina en Manta Business Center. Puede elegir el horario que mejor le quede aquí: ${CALENDLY_URL}`
         );
         setAsuntoCorreo('Agendar presentación · Arienzo Living');
+        setNotaExtraCorreo('');
+      } else if (tipoMensaje === 'seguimiento') {
+        setTextoWhatsApp(
+          `Hola ${primerNombre}, ¿cómo le va? Le saluda ${primerNombreRemitente} de Arienzo Living. Solo pasaba a confirmar si pudo revisar la información que le compartí o si prefiere que evaluemos otra tipología/plan de pagos.\n\n¿Sigue buscando opción en Manta o por ahora dejó el tema en pausa?`
+        );
+        setAsuntoCorreo('Seguimiento · Arienzo Living, Barbasquillo');
         setNotaExtraCorreo('');
       } else if (tipoMensaje === 'campana') {
         setTextoWhatsApp(plantillaCampana.replace(/{nombre}/g, primerNombre));
@@ -373,12 +394,14 @@ export default function ModalRespuestaRapida({
       const unidadPuntual = infoModeloActivo.disponibles.find((u) => u.id === unidadSeleccionadaId);
       const frasePrecio = unidadPuntual
         ? `en la Unidad ${obtenerNombreUnidad(unidadPuntual)} (${obtenerPisoUnidad(unidadPuntual)}) tiene un valor de ${textoPrecio}`
-        : `arranca desde ${textoPrecio}`;
+        : `tiene un valor de ${textoPrecio}`;
 
       setTextoWhatsApp(
-        `Hola ${primerNombre}, ¿qué tal? Soy Saúl, de Arienzo Living en Barbasquillo, Manta. Le comparto el resumen del modelo de ${labelDorms} (${modeloActivo.area}): ${frasePrecio} y, como entregamos en 26 meses, la entrada se difiere en cuotas durante la construcción (y el saldo contra entrega o con crédito).\n\n${puenteCorreo}¿Le gustaría revisar en qué pisos sigue disponible o prefiere que le arme una corrida con una cuota mensual aproximada?`
+        `Hola ${primerNombre}, ¿qué tal? Soy ${primerNombreRemitente}, de Arienzo Living en Barbasquillo, Manta. Le comparto el resumen del modelo de ${labelDorms} (${modeloActivo.area}): ${frasePrecio} y, como entregamos en 26 meses, la entrada se difiere en cuotas durante la construcción (y el saldo contra entrega o con crédito).\n\n${puenteCorreo}¿Le gustaría revisar en qué pisos sigue disponible o prefiere que le arme una corrida con una cuota mensual aproximada?`
       );
-      setAsuntoCorreo(`Plano y referencia de inversión · Modelo ${modeloActivo.dorms}D (${modeloActivo.area}) | Arienzo Living`);
+      setAsuntoCorreo(
+        `Plano y referencia de inversión · Modelo ${modeloActivo.dorms}D (${modeloActivo.area}) | Arienzo Living`
+      );
     }
   }, [
     modo,
@@ -388,6 +411,7 @@ export default function ModalRespuestaRapida({
     unidadSeleccionadaId,
     infoModeloActivo.disponibles,
     primerNombre,
+    primerNombreRemitente,
     plantillaBienvenida,
     plantillaCampana,
     cliente.email,
@@ -395,7 +419,7 @@ export default function ModalRespuestaRapida({
 
   const generarHTMLCorreo = (): string => {
     const enlaceWA = `https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(
-      `Hola Saúl, recibí su correo sobre Arienzo Living y deseo revisar opciones.`
+      `Hola ${primerNombreRemitente}, recibí su correo sobre Arienzo Living y deseo revisar opciones.`
     )}`;
 
     const firmaHTML = `
@@ -419,8 +443,7 @@ export default function ModalRespuestaRapida({
       const unidadPuntual = infoModeloActivo.disponibles.find((u) => u.id === unidadSeleccionadaId);
       const etiquetaValor = unidadPuntual
         ? `Valor Unidad ${obtenerNombreUnidad(unidadPuntual)} (${obtenerPisoUnidad(unidadPuntual)})`
-        : 'Valor Referencial en Planos';
-      const prefijoPrecio = unidadPuntual ? '' : 'Desde ';
+        : 'Valor de Inversión en Planos';
 
       const notaAdicionalHTML = notaExtraCorreo.trim()
         ? `<p style="margin: 0 0 18px 0; color: #415364; font-size: 14px; line-height: 1.6; background-color: #F9F7F5; padding: 12px 16px; border-left: 3px solid #964B36; border-radius: 4px;">${notaExtraCorreo.replace(/\n/g, '<br/>')}</p>`
@@ -457,7 +480,7 @@ export default function ModalRespuestaRapida({
                 <tr>
                   <td style="padding:14px 18px; border-bottom:1px solid #EAE3DC;">
                     <span style="font-size:11px; color:#964B36; font-weight:bold; text-transform:uppercase; letter-spacing:1px;">${etiquetaValor}</span><br/>
-                    <span style="font-size:18px; color:#964B36; font-weight:bold;">${prefijoPrecio}${precioFormateado} USD</span>
+                    <span style="font-size:18px; color:#964B36; font-weight:bold;">${precioFormateado} USD</span>
                   </td>
                 </tr>
                 <tr>
@@ -495,17 +518,26 @@ export default function ModalRespuestaRapida({
 </html>`;
     }
 
-    const bloquesMensaje: Record<TipoMensajeRapido, { titulo: string; cuerpo: string; botonTexto: string; botonUrl: string }> = {
+    const bloquesMensaje: Record<
+      TipoMensajeRapido,
+      { titulo: string; cuerpo: string; botonTexto: string; botonUrl: string }
+    > = {
       bienvenida: {
         titulo: 'Gracias por su interés en Arienzo Living',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Es un gusto saludarle. <strong>Arienzo Living</strong> es un edificio boutique de solo <strong>22 departamentos</strong> en Barbasquillo, Manta, diseñado por <strong>Diez + Muller</strong> y construido por <strong>Carrasco Suárez</strong>, con entrega planificada en 26 meses.<br/><br/>Acabo de escribirle a su WhatsApp para orientarle según lo que busca y responder cualquier inquietud de forma directa.`,
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Es un gusto saludarle. <strong>Arienzo Living</strong> es un edificio boutique de solo <strong>22 departamentos</strong> en Barbasquillo, Manta, diseñado por <strong>Diez + Muller</strong>, con entrega planificada en 26 meses.<br/><br/>Acabo de escribirle a su WhatsApp para orientarle según lo que busca y responder cualquier inquietud de forma directa.`,
         botonTexto: 'Ver proyecto en la web',
         botonUrl: 'https://arienzoliving.com',
       },
       precios: {
         titulo: 'Rangos de inversión en etapa en planos',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>En Arienzo Living contamos con departamentos de <strong>1, 2 y 3 dormitorios</strong> en rangos desde <strong>$129.000 hasta $300.000</strong>. Al encontrarnos en etapa en planos (entrega en 26 meses), la entrada se difiere en cuotas cómodas durante la construcción.<br/><br/>Indíqueme por WhatsApp qué área o presupuesto aproximado tiene en mente para enviarle las 2 opciones que mejor encajen.`,
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>En Arienzo Living contamos con departamentos de <strong>1, 2 y 3 dormitorios</strong> en rangos desde <strong>$129.000 hasta $270.000</strong>. Al encontrarnos en etapa en planos (entrega en 26 meses), la entrada se difiere en cuotas cómodas durante la construcción.<br/><br/>Indíqueme por WhatsApp qué área o presupuesto aproximado tiene en mente para enviarle las 2 opciones que mejor encajen.`,
         botonTexto: 'Escribirme por WhatsApp',
+        botonUrl: enlaceWA,
+      },
+      forma_pago: {
+        titulo: 'Estructura de pago en etapa en planos',
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Comprar en planos en <strong>Arienzo Living</strong> (entrega en 26 meses) le permite estructurar su inversión de forma flexible:<br/><br/>• <strong>Reserva:</strong> $2.500 para bloquear la unidad.<br/>• <strong>Cuota inicial:</strong> a la firma de promesa de compraventa.<br/>• <strong>Diferido en obra:</strong> cuotas mensuales cómodas durante la construcción.<br/>• <strong>Saldo final:</strong> contra entrega o mediante crédito hipotecario.<br/><br/>Si me indica qué cuota mensual aproximada prefiere, le preparo una corrida personalizada sin compromiso.`,
+        botonTexto: 'Pedir corrida por WhatsApp',
         botonUrl: enlaceWA,
       },
       agendar: {
@@ -513,6 +545,12 @@ export default function ModalRespuestaRapida({
         cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Será un gusto mostrarle en una presentación breve de 15 minutos (por Zoom o en nuestra oficina en Manta Business Center) los planos detallados, la disponibilidad en vivo y una proyección de pagos adaptada a su preferencia.`,
         botonTexto: 'Elegir fecha y hora',
         botonUrl: CALENDLY_URL,
+      },
+      seguimiento: {
+        titulo: 'Seguimiento · Arienzo Living, Barbasquillo',
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Espero que se encuentre muy bien. Quería confirmar si pudo revisar la información de <strong>Arienzo Living</strong> o si le gustaría evaluar otra distribución o plan de pagos.<br/><br/>Quedo atento por WhatsApp para ayudarle cuando mejor le convenga.`,
+        botonTexto: 'Responder por WhatsApp',
+        botonUrl: enlaceWA,
       },
       campana: {
         titulo: 'Beneficios vigentes en Arienzo Living',
@@ -571,6 +609,16 @@ export default function ModalRespuestaRapida({
     ]);
 
     onActividadRegistrada(cliente.id, notaFinal, canal);
+  };
+
+  const copiarTextoWhatsApp = async () => {
+    try {
+      await navigator.clipboard.writeText(textoWhatsApp);
+      setCopiadoOk(true);
+      setTimeout(() => setCopiadoOk(false), 1800);
+    } catch {
+      alert('No se pudo copiar automáticamente. Selecciona el texto y usa Cmd+C.');
+    }
   };
 
   const dispararWhatsApp = async () => {
@@ -670,6 +718,7 @@ export default function ModalRespuestaRapida({
       infoModeloActivo.disponibles,
       notaExtraCorreo,
       primerNombre,
+      primerNombreRemitente,
       nombreRemitente,
       cargoRemitente,
     ]
@@ -743,10 +792,12 @@ export default function ModalRespuestaRapida({
           {modo === 'mensajes' ? (
             <div className="flex flex-wrap gap-2">
               {[
-                { id: 'bienvenida', label: '1. Bienvenida (Zona)' },
-                { id: 'precios', label: '2. Precios ($129k–$300k)' },
-                { id: 'agendar', label: '3. Agendar Presentación' },
-                { id: 'campana', label: '4. Campaña' },
+                { id: 'bienvenida', label: '1. Bienvenida' },
+                { id: 'precios', label: '2. Precios ($129k–$270k)' },
+                { id: 'forma_pago', label: '3. Forma de Pago' },
+                { id: 'agendar', label: '4. Agendar Cita' },
+                { id: 'seguimiento', label: '5. Seguimiento' },
+                { id: 'campana', label: '6. Campaña' },
               ].map((item) => (
                 <button
                   key={item.id}
@@ -823,9 +874,19 @@ export default function ModalRespuestaRapida({
                 </div>
 
                 <div className="md:col-span-3">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#964B36] mb-1">
-                    Precio a Cotizar (USD)
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#964B36]">
+                      Precio a Cotizar (USD)
+                    </label>
+                    {cuotaReferencialMensual && (
+                      <span
+                        className="text-[9px] font-bold text-[#415364]/70"
+                        title="Referencia: 25% diferido en 26 meses de obra"
+                      >
+                        ~{formatearPrecioUSD(cuotaReferencialMensual)}/mes
+                      </span>
+                    )}
+                  </div>
                   <input
                     type="text"
                     placeholder={cargandoInventario ? 'Cargando...' : 'Ej: 129535'}
@@ -859,7 +920,7 @@ export default function ModalRespuestaRapida({
                           key={u.id}
                           type="button"
                           onClick={() => seleccionarUnidadEspecifica(u)}
-                          title="Clic para cotizar esta unidad puntual (vuelve a hacer clic para volver a 'Desde')"
+                          title="Clic para cotizar esta unidad puntual (vuelve a hacer clic para volver al modelo general)"
                           className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-all ${
                             activa
                               ? 'bg-[#964B36] text-white border-[#964B36] shadow-sm'
@@ -910,13 +971,21 @@ export default function ModalRespuestaRapida({
               canalMovil === 'correo' ? 'hidden md:flex' : 'flex'
             }`}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#128C7E]">
                 WhatsApp · Solo Texto
               </span>
-              <span className="text-[10px] font-bold bg-[#25D366]/10 text-[#128C7E] px-2 py-0.5 rounded-full">
-                Sin imágenes ni PDF
-              </span>
+              <button
+                type="button"
+                onClick={copiarTextoWhatsApp}
+                className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
+                  copiadoOk
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-[#25D366]/10 text-[#128C7E] border-[#25D366]/30 hover:bg-[#25D366]/20'
+                }`}
+              >
+                {copiadoOk ? '✓ Copiado' : 'Copiar texto'}
+              </button>
             </div>
 
             <textarea
