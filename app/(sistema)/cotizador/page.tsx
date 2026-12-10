@@ -165,7 +165,7 @@ export default function CotizadorPage() {
   const { 
     precioListaOriginal, montoDescuentoCalculado, precioDeptoPreLanzamiento, valAnexosPreLanzamiento, precioTotal, 
     cuotaInicialTotal, saldoFirmaPromesa, cuotaInicialMensual, entradaDiferirTotal, contraEntrega,
-    pctInicialReal, pctFirmaReal, pctEntradaReal, pctContraEntregaReal, areaTotal, valorM2Lanzamiento,
+    pctReservaReal, pctInicialReal, pctFirmaReal, pctEntradaReal, pctContraEntregaReal, areaTotal, valorM2Lanzamiento,
     tipologia, parqueaderoTexto, bodegaAsignada, esLocal, cantidadParqueos, urlPlanoAsignado,
     numHabitaciones, numBanos
   } = useMemo(() => {
@@ -239,15 +239,23 @@ export default function CotizadorPage() {
     let camas = "1";
     let banos = "1.5";
     const tipoLower = tipologiaReal.toLowerCase();
-    if (tipoLower.includes('suite')) { camas = "1"; banos = "1.5"; }
-    else if (tipoLower.includes('2') || tipoLower.includes('dos')) { camas = "2"; banos = "2.5"; }
-    else if (tipoLower.includes('3') || tipoLower.includes('tres')) { camas = "3"; banos = "3.5"; }
+    if (tipoLower.includes('suite')) {
+      camas = "1";
+      banos = "1.5";
+    } else if (tipoLower.includes('2') || tipoLower.includes('dos')) {
+      camas = "2";
+      // El modelo de 2 dormitorios de ~100 m² tiene 2 baños; los demás de 2D tienen 2.5
+      banos = area > 0 && area <= 103 ? "2" : "2.5";
+    } else if (tipoLower.includes('3') || tipoLower.includes('tres')) {
+      camas = "3";
+      banos = "3.5";
+    }
 
     return {
       precioListaOriginal: listaOriginal, montoDescuentoCalculado: descuentoMonto, precioDeptoPreLanzamiento: precioDeptoDescontado,
       valAnexosPreLanzamiento: valAnexosDescontados, precioTotal: precioFin, cuotaInicialTotal: reservaValor + saldoPromesa,
       saldoFirmaPromesa: saldoPromesa, cuotaInicialMensual: mensualInicial, entradaDiferirTotal: entradaDiferir, contraEntrega: entrega,
-      pctInicialReal: pInicialTotal, pctFirmaReal: pFirma, pctEntradaReal: pEntrada, pctContraEntregaReal: pEntrega,
+      pctReservaReal: pReserva, pctInicialReal: pInicialTotal, pctFirmaReal: pFirma, pctEntradaReal: pEntrada, pctContraEntregaReal: pEntrega,
       areaTotal: area, valorM2Lanzamiento: m2Lanzamiento, tipologia: tipologiaReal,
       parqueaderoTexto: textoParqueo, bodegaAsignada: bodegaText, esLocal: isLocalComercial, cantidadParqueos: cant > 0 ? cant : 1,
       urlPlanoAsignado: urlPlano, numHabitaciones: camas, numBanos: banos
@@ -267,7 +275,11 @@ export default function CotizadorPage() {
       for (let i = 0; i < mesesInicial; i++) {
         const d = new Date(fechaFirmaPromesa + "T12:00:00");
         d.setMonth(d.getMonth() + i);
-        cuotasGeneradas.push({ id: `ini-${i}`, tipo: 'inicial', numeroCuota: i + 1, fechaPago: d.toISOString().split('T')[0], valor: valorAbono, esEditable: false });
+        const esUltima = i === mesesInicial - 1;
+        const montoExacto = esUltima
+          ? Number(Math.max(0, saldoFirmaPromesa - valorAbono * (mesesInicial - 1)).toFixed(2))
+          : valorAbono;
+        cuotasGeneradas.push({ id: `ini-${i}`, tipo: 'inicial', numeroCuota: i + 1, fechaPago: d.toISOString().split('T')[0], valor: montoExacto, esEditable: false });
       }
     }
 
@@ -279,7 +291,11 @@ export default function CotizadorPage() {
       for (let i = 0; i < mesesConstruccion; i++) {
         const currentDate = new Date(baseDate);
         currentDate.setMonth(currentDate.getMonth() + i);
-        cuotasGeneradas.push({ id: `cons-${i}`, tipo: 'construccion', numeroCuota: i + 1, fechaPago: currentDate.toISOString().split('T')[0], valor: valorBaseCuota, esEditable: false });
+        const esUltima = i === mesesConstruccion - 1;
+        const montoExacto = esUltima
+          ? Number(Math.max(0, entradaDiferirTotal - valorBaseCuota * (mesesConstruccion - 1)).toFixed(2))
+          : valorBaseCuota;
+        cuotasGeneradas.push({ id: `cons-${i}`, tipo: 'construccion', numeroCuota: i + 1, fechaPago: currentDate.toISOString().split('T')[0], valor: montoExacto, esEditable: false });
       }
     }
 
@@ -303,7 +319,14 @@ export default function CotizadorPage() {
          const automaticos = construccionCrono.filter(c => !c.esEditable);
          if (automaticos.length > 0) {
            const valorRepartido = Number((Math.max(0, saldoRestante / automaticos.length)).toFixed(2));
-           nuevoCrono = nuevoCrono.map(c => (c.tipo === 'construccion' && !c.esEditable) ? { ...c, valor: valorRepartido } : c);
+           const ultimoAutomaticoId = automaticos[automaticos.length - 1].id;
+           const valorUltimo = Number(Math.max(0, saldoRestante - valorRepartido * (automaticos.length - 1)).toFixed(2));
+           nuevoCrono = nuevoCrono.map(c => {
+             if (c.tipo === 'construccion' && !c.esEditable) {
+               return { ...c, valor: c.id === ultimoAutomaticoId ? valorUltimo : valorRepartido };
+             }
+             return c;
+           });
          }
        }
     }
@@ -802,10 +825,11 @@ export default function CotizadorPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 bg-[#F9F7F5] p-4 rounded-xl border border-neutral-100">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 bg-[#F9F7F5] p-4 rounded-xl border border-neutral-100">
+                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Validez Cotización</label><input type="date" value={fechaCaducidad} onChange={(e)=>setFechaCaducidad(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
                   <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Firma Reserva</label><input type="date" value={fechaReservaInf} onChange={(e)=>setFechaReservaInf(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
                   <div><label className="block text-[10px] font-bold uppercase mb-1 text-neutral-500">Inicio Cuota Inicial</label><input type="date" value={fechaFirmaPromesa} onChange={(e)=>setFechaFirmaPromesa(e.target.value)} className="w-full text-xs p-2 h-10 border rounded-md outline-none focus:border-[#ea0029]" /></div>
-                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-[#ea0029]">Inicio Cuotas Construcción</label><input type="date" value={fechaInicioConstruccion} onChange={(e)=>setFechaInicioConstruccion(e.target.value)} className="w-full text-xs p-2 h-10 border border-[#ea0029]/40 rounded-md outline-none focus:border-[#ea0029]" /></div>
+                  <div><label className="block text-[10px] font-bold uppercase mb-1 text-[#ea0029]">Inicio Cuotas Obra</label><input type="date" value={fechaInicioConstruccion} onChange={(e)=>setFechaInicioConstruccion(e.target.value)} className="w-full text-xs p-2 h-10 border border-[#ea0029]/40 rounded-md outline-none focus:border-[#ea0029]" /></div>
                 </div>
 
                 {mostrarCalculadoraRefuerzos && (
@@ -961,13 +985,13 @@ export default function CotizadorPage() {
                             <tr className="bg-neutral-50/50 font-bold border-y-2 border-neutral-200">
                               <td className="py-2"><span className="text-neutral-600 mr-1">(=)</span> Valor Total de Venta</td>
                               <td className="py-2 text-center text-neutral-400">—</td>
-                              <td className="py-2 text-center text-neutral-400">—</td>
+                              <td className="py-2 text-center text-neutral-500 font-bold">100%</td>
                               <td className="py-2 text-right font-mono text-[13px]">${precioTotal.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                             </tr>
                             <tr>
                               <td className="py-1.5 pl-3">↳ Reserva para Bloqueo</td>
                               <td className="py-1.5 text-center text-neutral-500 font-bold">Inmediato</td>
-                              <td className="py-1.5 text-center text-neutral-400">—</td>
+                              <td className="py-1.5 text-center text-neutral-500 font-bold">{Number(pctReservaReal.toFixed(1))}%</td>
                               <td className="py-1.5 text-right font-mono">${reservaValor.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                             </tr>
                             <tr>
@@ -1122,11 +1146,11 @@ export default function CotizadorPage() {
                                <h4 className="text-[9px] font-bold uppercase tracking-widest text-[#B94A36] mb-2.5">RESUMEN DE ESPECIFICACIONES TÉCNICAS Y EQUIPAMIENTO</h4>
                                <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-[7.5px] text-neutral-700 leading-tight">
                                   <p><strong className="text-neutral-900 uppercase">ACABADOS INTERIORES:</strong> Pisos de porcelanato importado rectificado de 60 x 120 cm, paredes lisas con revestimientos decorativos y puertas de madera con chapa natural lacada de 2,30 m de altura.</p>
-                                  <p><strong className="text-neutral-900 uppercase">COCINA Y CLÓSETS:</strong> Mobiliario de melamínico Madeval o similar. Mesones de piedra sinterizada y fregadero de acero inoxidable de dos pozos, tipo undercounter.</p>
-                                  <p><strong className="text-neutral-900 uppercase">BAÑOS Y GRIFERÍA:</strong> Mesones de piedra sinterizada, muebles de melamínico, lavamanos FV o Edesa y grifería de línea alta FV o Edesa.</p>
+                                  <p><strong className="text-neutral-900 uppercase">COCINA Y CLÓSETS:</strong> Anaqueles y clósets de marca reconocida especializada en mobiliario arquitectónico, con herrajes de cierre suave. Mesones de piedra sinterizada y fregadero de acero inoxidable de dos pozos, tipo undercounter.</p>
+                                  <p><strong className="text-neutral-900 uppercase">BAÑOS Y GRIFERÍA:</strong> Mesones de piedra sinterizada, muebles modulares de marca especializada, lavamanos y grifería de línea alta FV, Briggs o similar.</p>
                                   <p><strong className="text-neutral-900 uppercase">VENTANERÍA Y PASAMANOS:</strong> Ventanas de aluminio anodizado color café, con vidrio claro y sistema de apertura proyectable. Pasamanos de vidrio templado con anclaje inferior.</p>
-                                  <p><strong className="text-neutral-900 uppercase">ÁREAS COMUNALES Y AMENIDADES:</strong> Área social con piscina, zona de barbacoa (BBQ), espacios de living y gimnasio.</p>
-                                  <p><strong className="text-neutral-900 uppercase">EQUIPAMIENTO DEL EDIFICIO:</strong> Generador eléctrico, ascensor, paneles solares, lobby 24/7, cámaras CCTV y área comercial.</p>
+                                  <p><strong className="text-neutral-900 uppercase">ÁREAS COMUNALES Y SERVICIOS:</strong> Área social con piscina, zona de barbacoa (BBQ), espacios de living, gimnasio y locales comerciales de servicio en planta baja.</p>
+                                  <p><strong className="text-neutral-900 uppercase">EQUIPAMIENTO DEL EDIFICIO:</strong> Generador eléctrico, ascensor, paneles solares, lobby 24/7 y cámaras CCTV.</p>
                                </div>
                             </div>
 
@@ -1211,7 +1235,7 @@ export default function CotizadorPage() {
                     {generandoPdf ? 'Generando...' : 'Bajar PDF'}
                   </button>
                   <button onClick={() => { if (!clienteDataCompleta?.email) { alert("⚠️ El cliente seleccionado no tiene un correo electrónico registrado en el CRM."); return; } setPestañaActiva('previsualizar'); setMostrarModalCorreo(true); }} className={`w-full border-2 rounded-xl p-3 text-[10px] font-bold uppercase tracking-widest transition-colors flex items-center justify-center gap-1.5 ${!clienteDataCompleta?.email ? 'bg-neutral-100 border-neutral-200 text-neutral-400 cursor-not-allowed' : 'bg-white border-[#21242E] text-[#21242E] hover:bg-[#21242E] hover:text-white shadow-sm'}`} title={!clienteDataCompleta?.email ? "El cliente no tiene correo registrado" : "Enviar PDF por correo"}>
-                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 0114 0z"></path></svg>
+                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
                     Enviar Email
                   </button>
                 </div>
