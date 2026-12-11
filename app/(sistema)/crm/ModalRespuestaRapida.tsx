@@ -113,7 +113,8 @@ type TipoMensajeRapido =
   | 'forma_pago'
   | 'agendar'
   | 'seguimiento'
-  | 'campana';
+  | 'campana'
+  | 'lead_repetido';
 type TipoListaPrecio = 'lista1' | 'lista0';
 
 interface ClienteBasico {
@@ -375,9 +376,9 @@ export default function ModalRespuestaRapida({
       } else if (tipoMensaje === 'bienvenida_directa') {
         const interesTxt = interesEditable.trim() || 'un departamento en Arienzo Living';
         setTextoWhatsApp(
-          `Hola ${primerNombre}, soy ${primerNombreRemitente} de Arienzo Living (Barbasquillo, Manta). Vi que nos llegó su interés por ${interesTxt}.\n\nPara ir directo al grano y no quitarle tiempo, ¿cómo prefiere que avancemos?\n1. Le envío por aquí precio y cuota mensual.\n2. Hacemos una llamada rápida de 5 min.\n3. Agendamos una reunión corta por Zoom o en oficina.\n\nSolo respóndame con el número y coordinamos.`
+          `Hola ${primerNombre}, un gusto saludarle. Soy ${primerNombreRemitente} de Arienzo Living, un proyecto boutique de solo 22 departamentos en Barbasquillo, Manta. Vi que nos llegó su interés por ${interesTxt}.\n\nPara ir directo a lo que necesita, cuénteme qué busca o qué presupuesto tiene en mente. ¿Le parece si coordinamos una llamada breve o una reunión corta para revisarlo?`
         );
-        setAsuntoCorreo(`Seguimiento a su interés (${interesTxt}) · Arienzo Living`);
+        setAsuntoCorreo(`Opciones disponibles (${interesTxt}) · Arienzo Living`);
         setNotaExtraCorreo('');
       } else if (tipoMensaje === 'precios') {
         setTextoWhatsApp(
@@ -406,6 +407,12 @@ export default function ModalRespuestaRapida({
       } else if (tipoMensaje === 'campana') {
         setTextoWhatsApp(plantillaCampana.replace(/{nombre}/g, primerNombre));
         setAsuntoCorreo('Oportunidad en planos · Arienzo Living, Barbasquillo');
+        setNotaExtraCorreo('');
+      } else if (tipoMensaje === 'lead_repetido') {
+        setTextoWhatsApp(
+          `Hola ${primerNombre}, ¿cómo le va? Le saluda nuevamente ${primerNombreRemitente} de Arienzo Living en Barbasquillo. Vimos que nos volvió a llegar su registro y qué gusto que siga considerando el proyecto.\n\nCuénteme qué presupuesto tiene en mente en este momento para mostrarle un par de buenas opciones y estructurar una propuesta a su medida. ¿Le queda bien coordinar una pequeña llamada o una reunión?`
+        );
+        setAsuntoCorreo('Unidades disponibles · Arienzo Living, Barbasquillo');
         setNotaExtraCorreo('');
       }
     } else {
@@ -557,10 +564,10 @@ export default function ModalRespuestaRapida({
         botonUrl: 'https://arienzoliving.com',
       },
       bienvenida_directa: {
-        titulo: '¿Cómo prefiere que avancemos?',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Recibimos su interés por <strong>${interesTxt}</strong> en <strong>Arienzo Living</strong> (Barbasquillo, Manta).<br/><br/>Para ir directo al grano y adaptarnos a su agenda, puede indicarme qué prefiere:<br/>• Recibir el <strong>resumen de valor y cuota mensual</strong> directo por WhatsApp.<br/>• Tener una <strong>llamada rápida de 5 minutos</strong>.<br/>• Agendar una <strong>reunión breve por Zoom o en oficina</strong> para revisar disponibilidad y planos.`,
-        botonTexto: 'Responder por WhatsApp',
-        botonUrl: enlaceWA,
+        titulo: 'Opciones disponibles en Arienzo Living',
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Un gusto saludarle. Vi que nos llegó su interés por <strong>${interesTxt}</strong> en <strong>Arienzo Living</strong>, un proyecto boutique de solo 22 departamentos en Barbasquillo, Manta.<br/><br/>Para ir directo a lo que necesita, cuénteme qué busca o qué presupuesto tiene en mente. ¿Le parece si coordinamos una llamada breve o una reunión corta para revisarlo?`,
+        botonTexto: 'Agendar 15 min',
+        botonUrl: CALENDLY_URL,
       },
       precios: {
         titulo: 'Rangos de inversión en etapa en planos',
@@ -591,6 +598,12 @@ export default function ModalRespuestaRapida({
         cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Le escribo para compartirle las condiciones vigentes de nuestra etapa en planos en Barbasquillo, Manta. Quedo atento por WhatsApp si desea revisar las unidades disponibles actualmente.`,
         botonTexto: 'Consultar disponibilidad',
         botonUrl: enlaceWA,
+      },
+      lead_repetido: {
+        titulo: 'Unidades disponibles en Arienzo Living',
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Vimos que nos volvió a llegar su registro y qué gusto que siga considerando <strong>Arienzo Living</strong> (Barbasquillo, Manta).<br/><br/>Cuénteme qué presupuesto tiene en mente en este momento para mostrarle un par de buenas opciones y estructurar una propuesta a su medida. ¿Le queda bien coordinar una pequeña llamada o una reunión?`,
+        botonTexto: 'Agendar reunión',
+        botonUrl: CALENDLY_URL,
       },
     };
 
@@ -835,6 +848,7 @@ export default function ModalRespuestaRapida({
                   { id: 'agendar', label: '5. Agendar Cita' },
                   { id: 'seguimiento', label: '6. Seguimiento' },
                   { id: 'campana', label: '7. Campaña' },
+                  { id: 'lead_repetido', label: '8. Lead Repetido' },
                 ].map((item) => (
                   <button
                     key={item.id}
