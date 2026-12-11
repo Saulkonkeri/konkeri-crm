@@ -106,7 +106,14 @@ const CALENDLY_URL = 'https://calendly.com/saul-intriago/asesoria-inmobiliaria';
 const WHATSAPP_ARIENZO = '593959520325';
 const LOGO_BLANCO = 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-blanco.svg';
 
-type TipoMensajeRapido = 'bienvenida' | 'precios' | 'forma_pago' | 'agendar' | 'seguimiento' | 'campana';
+type TipoMensajeRapido =
+  | 'bienvenida'
+  | 'bienvenida_directa'
+  | 'precios'
+  | 'forma_pago'
+  | 'agendar'
+  | 'seguimiento'
+  | 'campana';
 type TipoListaPrecio = 'lista1' | 'lista0';
 
 interface ClienteBasico {
@@ -198,6 +205,16 @@ const detectarModeloInicial = (cliente: ClienteBasico): string => {
   return 'm1';
 };
 
+const detectarInteresTextoInicial = (cliente: ClienteBasico): string => {
+  const textoOrigen = `${cliente.tipologia_interes || ''} ${cliente.campana || ''}`.toLowerCase();
+  if (textoOrigen.includes('3 dorm') || textoOrigen.includes('3d')) return 'un departamento de 3 dormitorios';
+  if (textoOrigen.includes('2 dorm') || textoOrigen.includes('2d')) return 'un departamento de 2 dormitorios';
+  if (textoOrigen.includes('1 dorm') || textoOrigen.includes('1d') || textoOrigen.includes('suite'))
+    return 'un departamento de 1 dormitorio';
+  if (textoOrigen.includes('local')) return 'un local comercial';
+  return 'un departamento en Arienzo Living';
+};
+
 export default function ModalRespuestaRapida({
   cliente,
   modoInicial,
@@ -210,6 +227,7 @@ export default function ModalRespuestaRapida({
 }: ModalRespuestaRapidaProps) {
   const [modo, setModo] = useState<'mensajes' | 'cotizacion'>(modoInicial);
   const [tipoMensaje, setTipoMensaje] = useState<TipoMensajeRapido>('bienvenida');
+  const [interesEditable, setInteresEditable] = useState<string>(() => detectarInteresTextoInicial(cliente));
   const [modeloId, setModeloId] = useState<string>(() => detectarModeloInicial(cliente));
   const [listaPrecio, setListaPrecio] = useState<TipoListaPrecio>('lista1');
   const [unidadSeleccionadaId, setUnidadSeleccionadaId] = useState<string | null>(null);
@@ -354,6 +372,13 @@ export default function ModalRespuestaRapida({
         setTextoWhatsApp(plantillaBienvenida.replace(/{nombre}/g, primerNombre));
         setAsuntoCorreo('Información general · Arienzo Living, Barbasquillo');
         setNotaExtraCorreo('');
+      } else if (tipoMensaje === 'bienvenida_directa') {
+        const interesTxt = interesEditable.trim() || 'un departamento en Arienzo Living';
+        setTextoWhatsApp(
+          `Hola ${primerNombre}, soy ${primerNombreRemitente} de Arienzo Living (Barbasquillo, Manta). Vi que nos llegó su interés por ${interesTxt}.\n\nPara ir directo al grano y no quitarle tiempo, ¿cómo prefiere que avancemos?\n1. Le envío por aquí precio y cuota mensual.\n2. Hacemos una llamada rápida de 5 min.\n3. Agendamos una reunión corta por Zoom o en oficina.\n\nSolo respóndame con el número y coordinamos.`
+        );
+        setAsuntoCorreo(`Seguimiento a su interés (${interesTxt}) · Arienzo Living`);
+        setNotaExtraCorreo('');
       } else if (tipoMensaje === 'precios') {
         setTextoWhatsApp(
           `Con gusto, ${primerNombre}. En Arienzo Living estamos en etapa en planos (entrega en 26 meses) con departamentos desde $129.000 (1 dormitorio) hasta $270.000 (3 dormitorios), y la entrada se difiere durante la construcción. ¿Qué presupuesto aproximado o número de dormitorios tiene en mente para mostrarle las 2 mejores opciones?`
@@ -406,6 +431,7 @@ export default function ModalRespuestaRapida({
   }, [
     modo,
     tipoMensaje,
+    interesEditable,
     modeloActivo,
     precioEditado,
     unidadSeleccionadaId,
@@ -518,6 +544,8 @@ export default function ModalRespuestaRapida({
 </html>`;
     }
 
+    const interesTxt = interesEditable.trim() || 'un departamento en Arienzo Living';
+
     const bloquesMensaje: Record<
       TipoMensajeRapido,
       { titulo: string; cuerpo: string; botonTexto: string; botonUrl: string }
@@ -527,6 +555,12 @@ export default function ModalRespuestaRapida({
         cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Es un gusto saludarle. <strong>Arienzo Living</strong> es un edificio boutique de solo <strong>22 departamentos</strong> en Barbasquillo, Manta, diseñado por <strong>Diez + Muller</strong>, con entrega planificada en 26 meses.<br/><br/>Acabo de escribirle a su WhatsApp para orientarle según lo que busca y responder cualquier inquietud de forma directa.`,
         botonTexto: 'Ver proyecto en la web',
         botonUrl: 'https://arienzoliving.com',
+      },
+      bienvenida_directa: {
+        titulo: '¿Cómo prefiere que avancemos?',
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Recibimos su interés por <strong>${interesTxt}</strong> en <strong>Arienzo Living</strong> (Barbasquillo, Manta).<br/><br/>Para ir directo al grano y adaptarnos a su agenda, puede indicarme qué prefiere:<br/>• Recibir el <strong>resumen de valor y cuota mensual</strong> directo por WhatsApp.<br/>• Tener una <strong>llamada rápida de 5 minutos</strong>.<br/>• Agendar una <strong>reunión breve por Zoom o en oficina</strong> para revisar disponibilidad y planos.`,
+        botonTexto: 'Responder por WhatsApp',
+        botonUrl: enlaceWA,
       },
       precios: {
         titulo: 'Rangos de inversión en etapa en planos',
@@ -712,6 +746,7 @@ export default function ModalRespuestaRapida({
     [
       modo,
       tipoMensaje,
+      interesEditable,
       modeloActivo,
       precioEditado,
       unidadSeleccionadaId,
@@ -790,27 +825,64 @@ export default function ModalRespuestaRapida({
         {/* BARRA DE OPCIONES SEGÚN MODO */}
         <div className="bg-white border-b border-neutral-200 px-5 py-3 flex-shrink-0">
           {modo === 'mensajes' ? (
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 'bienvenida', label: '1. Bienvenida' },
-                { id: 'precios', label: '2. Precios ($129k–$270k)' },
-                { id: 'forma_pago', label: '3. Forma de Pago' },
-                { id: 'agendar', label: '4. Agendar Cita' },
-                { id: 'seguimiento', label: '5. Seguimiento' },
-                { id: 'campana', label: '6. Campaña' },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setTipoMensaje(item.id as TipoMensajeRapido)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
-                    tipoMensaje === item.id
-                      ? 'bg-[#25D366]/15 border-[#25D366] text-[#128C7E] shadow-sm'
-                      : 'bg-neutral-50 border-neutral-200 text-[#415364] hover:bg-neutral-100'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'bienvenida', label: '1. Bienvenida' },
+                  { id: 'bienvenida_directa', label: '2. Bienvenida Directa' },
+                  { id: 'precios', label: '3. Precios ($129k–$270k)' },
+                  { id: 'forma_pago', label: '4. Forma de Pago' },
+                  { id: 'agendar', label: '5. Agendar Cita' },
+                  { id: 'seguimiento', label: '6. Seguimiento' },
+                  { id: 'campana', label: '7. Campaña' },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => setTipoMensaje(item.id as TipoMensajeRapido)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+                      tipoMensaje === item.id
+                        ? 'bg-[#25D366]/15 border-[#25D366] text-[#128C7E] shadow-sm'
+                        : 'bg-neutral-50 border-neutral-200 text-[#415364] hover:bg-neutral-100'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {tipoMensaje === 'bienvenida_directa' && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#964B36]">
+                    Interés del lead:
+                  </span>
+                  {[
+                    { label: '1 Dorm.', val: 'un departamento de 1 dormitorio' },
+                    { label: '2 Dorm.', val: 'un departamento de 2 dormitorios' },
+                    { label: '3 Dorm.', val: 'un departamento de 3 dormitorios' },
+                    { label: 'General', val: 'un departamento en Arienzo Living' },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => setInteresEditable(chip.val)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                        interesEditable === chip.val
+                          ? 'bg-[#964B36] text-white border-[#964B36]'
+                          : 'bg-[#F9F7F5] text-[#415364] border-neutral-200 hover:bg-neutral-100'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                  <input
+                    type="text"
+                    value={interesEditable}
+                    onChange={(e) => setInteresEditable(e.target.value)}
+                    placeholder="Ej: un departamento de 2 dormitorios"
+                    className="flex-1 min-w-[210px] bg-amber-50/60 border border-[#964B36]/30 rounded-lg px-2.5 py-1 text-xs font-semibold text-[#21242E] outline-none focus:border-[#964B36]"
+                  />
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5">
