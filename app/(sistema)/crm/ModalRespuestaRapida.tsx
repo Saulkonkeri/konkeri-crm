@@ -114,7 +114,8 @@ type TipoMensajeRapido =
   | 'agendar'
   | 'seguimiento'
   | 'campana'
-  | 'lead_repetido';
+  | 'lead_repetido'
+  | 'sin_respuesta';
 type TipoListaPrecio = 'lista1' | 'lista0';
 
 interface ClienteBasico {
@@ -414,6 +415,12 @@ export default function ModalRespuestaRapida({
         );
         setAsuntoCorreo('Unidades disponibles · Arienzo Living, Barbasquillo');
         setNotaExtraCorreo('');
+      } else if (tipoMensaje === 'sin_respuesta') {
+        setTextoWhatsApp(
+          `Hola ${primerNombre}, ¿cómo le va? Le saluda ${primerNombreRemitente} de Arienzo Living en Barbasquillo, Manta. Estuve tratando de comunicarme con usted para compartirle la información del proyecto.\n\n¿Podría confirmarme por aquí si sigue interesado o a qué hora prefiere que conversemos?`
+        );
+        setAsuntoCorreo('Información sobre Arienzo Living · Barbasquillo, Manta');
+        setNotaExtraCorreo('');
       }
     } else {
       const precioFormateado = formatearPrecioUSD(precioEditado);
@@ -604,6 +611,12 @@ export default function ModalRespuestaRapida({
         cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Vimos que nos volvió a llegar su registro y qué gusto que siga considerando <strong>Arienzo Living</strong> (Barbasquillo, Manta).<br/><br/>Cuénteme qué presupuesto tiene en mente en este momento para mostrarle un par de buenas opciones y estructurar una propuesta a su medida. ¿Le queda bien coordinar una pequeña llamada o una reunión?`,
         botonTexto: 'Agendar reunión',
         botonUrl: CALENDLY_URL,
+      },
+      sin_respuesta: {
+        titulo: 'Información sobre Arienzo Living · Barbasquillo, Manta',
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Estuve tratando de comunicarme con usted estos días para compartirle la información y disponibilidad actual de <strong>Arienzo Living</strong> en Barbasquillo, Manta.<br/><br/>Por favor confírmeme si sigue evaluando opciones en la zona o a qué hora prefiere que conversemos.`,
+        botonTexto: 'Responder por WhatsApp',
+        botonUrl: enlaceWA,
       },
     };
 
@@ -849,6 +862,7 @@ export default function ModalRespuestaRapida({
                   { id: 'seguimiento', label: '6. Seguimiento' },
                   { id: 'campana', label: '7. Campaña' },
                   { id: 'lead_repetido', label: '8. Lead Repetido' },
+                  { id: 'sin_respuesta', label: '9. Sin Respuesta' },
                 ].map((item) => (
                   <button
                     key={item.id}
