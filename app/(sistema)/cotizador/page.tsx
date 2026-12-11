@@ -44,6 +44,45 @@ const dibujarRectRedondeado = (
   ctx.closePath();
 };
 
+const cargarImagenSinTaint = async (url: string): Promise<HTMLImageElement | null> => {
+  try {
+    const res = await fetch(url, { mode: 'cors' });
+    if (res.ok) {
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      return await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(img);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(null);
+        };
+        img.src = objectUrl;
+      });
+    }
+  } catch {
+    // Fallback abajo si fetch falla
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), 4000);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = url;
+  });
+};
+
 export default function CotizadorPage() {
   const [propiedades, setPropiedades] = useState<any[]>([]);
   const [propiedadSeleccionada, setPropiedadSeleccionada] = useState<any>(null);
@@ -52,13 +91,15 @@ export default function CotizadorPage() {
   const [generandoPdf, setGenerandoPdf] = useState(false);
   const [capturandoResumen, setCapturandoResumen] = useState(false);
   const [resumenCopiadoOk, setResumenCopiadoOk] = useState(false);
+  const [capturandoPlano, setCapturandoPlano] = useState(false);
+  const [planoCopiadoOk, setPlanoCopiadoOk] = useState(false);
 
   const [mostrarModalCorreo, setMostrarModalCorreo] = useState(false);
   const [enviandoCorreo, setEnviandoCorreo] = useState(false);
   const [mensajeCorreo, setMensajeCorreo] = useState('');
   const [nombreDestinatarioCorreo, setNombreDestinatarioCorreo] = useState('');
 
-  const [pestañaActiva, setPestañaActiva] = useState<'configurar' | 'previsualizar' | 'resumen'>('configurar');
+  const [pestañaActiva, setPestañaActiva] = useState<'configurar' | 'previsualizar' | 'resumen' | 'plano'>('configurar');
 
   const [clientes, setClientes] = useState<any[]>([]);
   const [busquedaCliente, setBusquedaCliente] = useState<string>('');
@@ -642,7 +683,6 @@ export default function CotizadorPage() {
 
     let rowY = barY + 58;
     filas.forEach((f, idx) => {
-      // Punto de color sutil
       ctx.fillStyle = f.dot;
       ctx.beginPath();
       ctx.arc(88, rowY - 6, 5, 0, Math.PI * 2);
@@ -657,13 +697,11 @@ export default function CotizadorPage() {
       ctx.font = `400 18px ${FONT}`;
       ctx.fillText(f.detalle, 108, rowY + 28);
 
-      // Porcentaje sutil
       ctx.textAlign = 'right';
       ctx.fillStyle = '#9A948C';
       ctx.font = `500 21px ${FONT}`;
       ctx.fillText(f.pct, W - 265, rowY + 8);
 
-      // Monto
       ctx.fillStyle = f.acento ? '#964B36' : '#1F1F1F';
       ctx.font = `700 28px ${FONT}`;
       ctx.fillText(f.monto, W - 80, rowY + 10);
@@ -707,6 +745,134 @@ export default function CotizadorPage() {
     });
   };
 
+  // Generador PNG minimalista del PLANO ARQUITECTÓNICO (1080x1350) para WhatsApp
+  const generarPngPlanoBlob = async (): Promise<Blob | null> => {
+    if (!propiedadSeleccionada || !urlPlanoAsignado) return null;
+
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const FONT = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif';
+
+    // Fondo blanco limpio
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+
+    // Línea superior sutil en terracota
+    ctx.fillStyle = '#964B36';
+    ctx.fillRect(0, 0, W, 10);
+
+    // CABECERA EDITORIAL
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#964B36';
+    ctx.font = `600 28px ${FONT}`;
+    ctx.fillText('ARIENZO LIVING', 80, 92);
+
+    ctx.fillStyle = '#9A948C';
+    ctx.font = `500 17px ${FONT}`;
+    ctx.fillText('BARBASQUILLO · MANTA', 80, 122);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#262626';
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText(`Unidad ${propiedadSeleccionada.unidad || propiedadSeleccionada.numero} · ${tipologia}`, W - 80, 92);
+
+    ctx.fillStyle = '#964B36';
+    ctx.font = `600 18px ${FONT}`;
+    ctx.fillText('PLANO ARQUITECTÓNICO', W - 80, 122);
+
+    // TIRA DE ESPECIFICACIONES CLAVE (compacta para maximizar el plano)
+    const specsTop = 156;
+    const specsBottom = 244;
+    ctx.strokeStyle = '#ECE7E0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(80, specsTop);
+    ctx.lineTo(W - 80, specsTop);
+    ctx.moveTo(80, specsBottom);
+    ctx.lineTo(W - 80, specsBottom);
+    ctx.stroke();
+
+    const colsPlano = [
+      { label: 'ÁREA TOTAL', val: `${areaTotal} m²`, acento: true },
+      { label: 'DISTRIBUCIÓN', val: `${numHabitaciones} Dorm. · ${numBanos} Baños`, acento: false },
+      { label: 'EXTRAS', val: 'Terraza y Lavandería', acento: false },
+      {
+        label: 'INCLUYE',
+        val: `${cantidadParqueos} Parq.${bodegaAsignada && bodegaAsignada !== 'Ninguna' ? ' + Bod.' : ''}`,
+        acento: false,
+      },
+    ];
+
+    const colW = (W - 160) / colsPlano.length;
+    colsPlano.forEach((col, i) => {
+      const xStart = 80 + colW * i;
+      if (i > 0) {
+        ctx.strokeStyle = '#ECE7E0';
+        ctx.beginPath();
+        ctx.moveTo(xStart, specsTop + 16);
+        ctx.lineTo(xStart, specsBottom - 16);
+        ctx.stroke();
+      }
+      const padLeft = i === 0 ? 0 : 20;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#9A948C';
+      ctx.font = `600 13px ${FONT}`;
+      ctx.fillText(col.label, xStart + padLeft, specsTop + 32);
+
+      ctx.fillStyle = col.acento ? '#964B36' : '#262626';
+      ctx.font = `600 20px ${FONT}`;
+      ctx.fillText(col.val, xStart + padLeft, specsTop + 66);
+    });
+
+    // ÁREA PROTAGONISTA DEL PLANO (gran formato)
+    const stageX = 64;
+    const stageY = 272;
+    const stageW = W - 128;
+    const stageH = H - 122 - stageY - 24;
+
+    const planoImg = await cargarImagenSinTaint(urlPlanoAsignado);
+    if (planoImg) {
+      const scale = Math.min(stageW / planoImg.width, stageH / planoImg.height);
+      const drawW = planoImg.width * scale;
+      const drawH = planoImg.height * scale;
+      const drawX = stageX + (stageW - drawW) / 2;
+      const drawY = stageY + (stageH - drawH) / 2;
+      ctx.drawImage(planoImg, drawX, drawY, drawW, drawH);
+    }
+
+    // PIE MINIMALISTA
+    ctx.strokeStyle = '#ECE7E0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(80, H - 122);
+    ctx.lineTo(W - 80, H - 122);
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#262626';
+    ctx.font = `600 20px ${FONT}`;
+    ctx.fillText(nombreAsesor, 80, H - 76);
+
+    ctx.fillStyle = '#9A948C';
+    ctx.font = `400 17px ${FONT}`;
+    ctx.fillText('Diseño Arquitectónico · Diez + Muller', 80, H - 48);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#964B36';
+    ctx.font = `600 19px ${FONT}`;
+    ctx.fillText('arienzoliving.com', W - 80, H - 62);
+
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), 'image/png', 1.0);
+    });
+  };
+
   const capturarResumenWhatsApp = async (accion: 'copiar' | 'descargar') => {
     setCapturandoResumen(true);
     try {
@@ -737,6 +903,44 @@ export default function CotizadorPage() {
       URL.revokeObjectURL(url);
     } finally {
       setCapturandoResumen(false);
+    }
+  };
+
+  const capturarPlanoWhatsApp = async (accion: 'copiar' | 'descargar') => {
+    if (!urlPlanoAsignado) {
+      alert('Esta unidad no tiene un plano arquitectónico asociado.');
+      return;
+    }
+
+    setCapturandoPlano(true);
+    try {
+      const blob = await generarPngPlanoBlob();
+      if (!blob) {
+        alert('No se pudo generar la imagen del plano.');
+        return;
+      }
+
+      const nombreArchivo = `Plano_Arienzo_Unidad_${propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero || 'S-N'}.png`;
+
+      if (accion === 'copiar' && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          setPlanoCopiadoOk(true);
+          setTimeout(() => setPlanoCopiadoOk(false), 3000);
+          return;
+        } catch {
+          // Respaldo: descarga si el navegador bloquea el portapapeles
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nombreArchivo;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setCapturandoPlano(false);
     }
   };
 
@@ -989,6 +1193,9 @@ export default function CotizadorPage() {
               <button onClick={() => setPestañaActiva('configurar')} className={`px-4 py-2 rounded-lg text-xs transition-all ${pestañaActiva === 'configurar' ? 'bg-white text-[#ea0029] shadow-sm font-bold' : 'text-[#415364]/70 font-semibold'}`}>Configurar Plan</button>
               <button onClick={() => setPestañaActiva('previsualizar')} className={`px-4 py-2 rounded-lg text-xs transition-all ${pestañaActiva === 'previsualizar' ? 'bg-white text-[#ea0029] shadow-sm font-bold' : 'text-[#415364]/70 font-semibold'}`}>Ver Documento</button>
               <button onClick={() => setPestañaActiva('resumen')} className={`px-4 py-2 rounded-lg text-xs transition-all ${pestañaActiva === 'resumen' ? 'bg-[#964B36] text-white shadow-sm font-bold' : 'text-[#964B36] font-semibold hover:bg-white/60'}`}>Resumen WhatsApp</button>
+              {!esLocal && urlPlanoAsignado && (
+                <button onClick={() => setPestañaActiva('plano')} className={`px-4 py-2 rounded-lg text-xs transition-all ${pestañaActiva === 'plano' ? 'bg-[#21242E] text-white shadow-sm font-bold' : 'text-[#21242E] font-semibold hover:bg-white/60'}`}>Plano WhatsApp</button>
+              )}
             </div>
           )}
         </div>
@@ -1489,6 +1696,112 @@ export default function CotizadorPage() {
               </div>
             </div>
 
+          ) : pestañaActiva === 'plano' ? (
+
+            /* PESTAÑA PLANO WHATSAPP (MINIMALISTA CON PLANO PROTAGONISTA) */
+            <div className="bg-white rounded-2xl border border-neutral-200/60 p-5 md:p-7 shadow-sm space-y-5 animate-in fade-in">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-neutral-100">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#964B36]">Planta Arquitectónica</span>
+                  <h3 className="text-base font-bold text-[#21242E]">Plano Resumido para WhatsApp</h3>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => capturarPlanoWhatsApp('copiar')}
+                    disabled={capturandoPlano || !urlPlanoAsignado}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm flex items-center gap-2 disabled:opacity-40 ${
+                      planoCopiadoOk
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#25D366] hover:bg-[#1DA851] text-white'
+                    }`}
+                  >
+                    {capturandoPlano
+                      ? 'Capturando...'
+                      : planoCopiadoOk
+                        ? '✓ Copiado — Pega en WhatsApp (Cmd+V)'
+                        : '📐 Copiar Plano (WhatsApp)'}
+                  </button>
+                  <button
+                    onClick={() => capturarPlanoWhatsApp('descargar')}
+                    disabled={capturandoPlano || !urlPlanoAsignado}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border border-[#21242E] text-[#21242E] hover:bg-[#21242E] hover:text-white transition-colors disabled:opacity-40"
+                  >
+                    Descargar PNG
+                  </button>
+                </div>
+              </div>
+
+              {/* VISTA PREVIA EDITORIAL DEL PLANO */}
+              <div className="bg-[#EFECE7] rounded-2xl p-4 sm:p-8 flex justify-center">
+                <div className="w-full max-w-[460px] bg-white rounded-xl overflow-hidden shadow-xl border border-[#E6E0D6] flex flex-col">
+                  {/* Acento superior delgado */}
+                  <div className="h-1.5 w-full bg-[#964B36]" />
+
+                  <div className="p-6 sm:p-7 flex flex-col flex-1">
+                    {/* Cabecera limpia */}
+                    <div className="flex items-start justify-between gap-3 pb-3.5">
+                      <div>
+                        <p className="text-xs font-semibold tracking-[0.2em] text-[#964B36] uppercase">Arienzo Living</p>
+                        <p className="text-[10px] tracking-[0.14em] text-[#9A948C] uppercase mt-0.5">Barbasquillo · Manta</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs font-semibold text-[#262626]">
+                          Unidad {propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero} · {tipologia}
+                        </p>
+                        <p className="text-[10px] font-semibold tracking-[0.14em] text-[#964B36] uppercase mt-0.5">
+                          Plano Arquitectónico
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Tira compacta de especificaciones */}
+                    <div className="grid grid-cols-4 py-3 border-y border-[#ECE7E0] divide-x divide-[#ECE7E0] text-left">
+                      <div className="pr-2">
+                        <span className="block text-[7.5px] font-semibold uppercase tracking-[0.12em] text-[#9A948C]">Área Total</span>
+                        <span className="text-xs font-bold text-[#964B36] mt-0.5 block">{areaTotal} m²</span>
+                      </div>
+                      <div className="px-2.5">
+                        <span className="block text-[7.5px] font-semibold uppercase tracking-[0.12em] text-[#9A948C]">Distribución</span>
+                        <span className="text-[11px] font-semibold text-[#262626] mt-0.5 block">{numHabitaciones}D · {numBanos}B</span>
+                      </div>
+                      <div className="px-2.5">
+                        <span className="block text-[7.5px] font-semibold uppercase tracking-[0.12em] text-[#9A948C]">Extras</span>
+                        <span className="text-[10.5px] font-semibold text-[#262626] mt-0.5 block leading-tight">Terraza y Lav.</span>
+                      </div>
+                      <div className="pl-2.5">
+                        <span className="block text-[7.5px] font-semibold uppercase tracking-[0.12em] text-[#9A948C]">Incluye</span>
+                        <span className="text-[10.5px] font-semibold text-[#262626] mt-0.5 block leading-tight">
+                          {cantidadParqueos} Parq.{bodegaAsignada && bodegaAsignada !== 'Ninguna' ? ' + Bod.' : ''}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Área protagonista del plano */}
+                    <div className="py-5 flex-1 flex items-center justify-center min-h-[360px]">
+                      {urlPlanoAsignado ? (
+                        <img
+                          src={urlPlanoAsignado}
+                          alt={`Plano Unidad ${propiedadSeleccionada?.unidad || propiedadSeleccionada?.numero}`}
+                          className="w-full max-h-[380px] object-contain"
+                        />
+                      ) : (
+                        <p className="text-xs text-[#9A948C] italic">Esta unidad no cuenta con plano residencial asignado.</p>
+                      )}
+                    </div>
+
+                    {/* Pie sutil */}
+                    <div className="pt-3.5 border-t border-[#ECE7E0] flex items-center justify-between">
+                      <div>
+                        <p className="text-[11px] font-semibold text-[#262626]">{nombreAsesor}</p>
+                        <p className="text-[10px] text-[#9A948C]">Diseño Arquitectónico · Diez + Muller</p>
+                      </div>
+                      <span className="text-[10px] font-semibold text-[#964B36]">arienzoliving.com</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
           ) : pestañaActiva === 'previsualizar' ? (
 
             /* PESTAÑA DE PREVISUALIZAR PDF (CONTENEDOR ESCALABLE CENTRADO) */
@@ -1843,6 +2156,22 @@ export default function CotizadorPage() {
                 >
                   {resumenCopiadoOk ? '✓ Imagen Copiada (Pega en WA)' : '📸 Capturar Resumen WhatsApp'}
                 </button>
+                {!esLocal && urlPlanoAsignado && (
+                  <button
+                    onClick={() => {
+                      setPestañaActiva('plano');
+                      capturarPlanoWhatsApp('copiar');
+                    }}
+                    disabled={capturandoPlano}
+                    className={`w-full rounded-xl p-3 text-[10px] font-bold uppercase tracking-widest transition-colors flex items-center justify-center gap-2 border ${
+                      planoCopiadoOk
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : 'bg-[#F9F7F5] border-[#D1C292] text-[#21242E] hover:bg-[#EFECE7]'
+                    }`}
+                  >
+                    {planoCopiadoOk ? '✓ Plano Copiado (Pega en WA)' : '📐 Capturar Plano WhatsApp'}
+                  </button>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <button onClick={descargarPdfComercial} disabled={generandoPdf} className="w-full bg-white border-2 border-[#21242E] text-[#21242E] rounded-xl p-3 text-[10px] font-bold uppercase tracking-widest hover:bg-[#21242E] hover:text-white transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5">
                     <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>
