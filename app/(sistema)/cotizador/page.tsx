@@ -116,7 +116,8 @@ type TipoMensajeRapido =
   | 'campana'
   | 'lead_repetido'
   | 'sin_respuesta'
-  | 'post_info';
+  | 'post_info'
+  | 'reserva';
 type TipoListaPrecio = 'lista1' | 'lista0';
 
 interface ClienteBasico {
@@ -428,6 +429,12 @@ export default function ModalRespuestaRapida({
         );
         setAsuntoCorreo('¿Qué le pareció la información? · Arienzo Living, Barbasquillo');
         setNotaExtraCorreo('');
+      } else if (tipoMensaje === 'reserva') {
+        setTextoWhatsApp(
+          `Hola ${primerNombre}, ¿cómo le va? Le saluda ${primerNombreRemitente} de Arienzo Living en Barbasquillo, Manta. Quería comentarle que aún puede ser parte de Arienzo Living.\n\nEs muy sencillo: escoge el modelo de 1, 2 o 3 dormitorios y el piso disponible que más le guste, reserva con $2.500 y listo, ya asegura su departamento.\n\n¿Le gustaría que revisemos qué unidades siguen disponibles en este momento?`
+        );
+        setAsuntoCorreo('Asegure su departamento con $2.500 · Arienzo Living, Barbasquillo');
+        setNotaExtraCorreo('');
       }
     } else {
       const precioFormateado = formatearPrecioUSD(precioEditado);
@@ -629,6 +636,12 @@ export default function ModalRespuestaRapida({
         titulo: '¿Qué le pareció la propuesta de Arienzo Living?',
         cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Le escribo sobre la información que le compartí de <strong>Arienzo Living</strong> en Barbasquillo, Manta, para saber qué le pareció.<br/><br/>Cuénteme si mantiene el interés en avanzar o si prefiere que conversemos unos minutos para revisar los números y la disponibilidad actual.`,
         botonTexto: 'Conversar por WhatsApp',
+        botonUrl: enlaceWA,
+      },
+      reserva: {
+        titulo: 'Asegure su departamento con $2.500 · Arienzo Living',
+        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Es un gusto saludarle. Quería comentarle que aún puede ser parte de <strong>Arienzo Living</strong> en Barbasquillo, Manta.<br/><br/>Es muy sencillo: escoge el modelo de <strong>1, 2 o 3 dormitorios</strong> y el piso disponible que más le guste, reserva con <strong>$2.500</strong> y listo, ya asegura su departamento.<br/><br/>Escríbame por WhatsApp si desea que revisemos qué unidades siguen disponibles en este momento.`,
+        botonTexto: 'Consultar disponibilidad',
         botonUrl: enlaceWA,
       },
     };
@@ -877,6 +890,7 @@ export default function ModalRespuestaRapida({
                   { id: 'lead_repetido', label: '8. Lead Repetido' },
                   { id: 'sin_respuesta', label: '9. Sin Respuesta' },
                   { id: 'post_info', label: '10. Post-Info' },
+                  { id: 'reserva', label: '11. Reserva ($2.500)' },
                 ].map((item) => (
                   <button
                     key={item.id}
