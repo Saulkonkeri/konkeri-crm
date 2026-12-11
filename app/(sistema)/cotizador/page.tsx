@@ -118,6 +118,7 @@ type TipoMensajeRapido =
   | 'sin_respuesta'
   | 'post_info'
   | 'reserva';
+
 type TipoListaPrecio = 'lista1' | 'lista0';
 
 interface ClienteBasico {
