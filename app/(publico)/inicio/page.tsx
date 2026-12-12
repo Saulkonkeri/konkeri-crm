@@ -9,7 +9,9 @@ import IntroArienzo from './IntroArienzo';
 const WHATSAPP_ARIENZO = '593959520325';
 const INSTAGRAM_ARIENZO = 'https://instagram.com/arienzoliving';
 const FACEBOOK_ARIENZO = 'https://facebook.com/arienzoliving';
-const IMAGEN_PORTADA_AEREA =
+const IMAGEN_PORTADA_HERO =
+  'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-PISCINA-PARA-PAGINA.jpg';
+const IMAGEN_AEREA_TERRAZA =
   'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/Arienzo%20-%20Aereo%20Terraza%202%20-%20RGB.jpg';
 const FOTO_ASESORA_WA =
   'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/Gemini_Generated_Image_24t68h24t68h24t6.jpeg';
@@ -58,9 +60,9 @@ export default function ArienzoLandingPremium() {
   const [formBrochure, setFormBrochure] = useState({ nombres: '', telefono: '', email: '', ciudad: '' });
 
   const imagenesGaleria = useMemo(() => [
-    IMAGEN_PORTADA_AEREA,
+    IMAGEN_AEREA_TERRAZA,
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-Exterior-Frontal.jpg",
-    "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-PISCINA-PARA-PAGINA.jpg",
+    IMAGEN_PORTADA_HERO,
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-Interior-Departamento-1.jpg",
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-living2.jpg",
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-Exterior-Derecho-A4.jpg",
@@ -200,13 +202,6 @@ export default function ArienzoLandingPremium() {
       left: direccion === 'der' ? paso : -paso,
       behavior: 'smooth',
     });
-  };
-
-  const irASeccion = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
   };
 
   const clickImagen = (index: number) => { 
@@ -429,7 +424,7 @@ export default function ArienzoLandingPremium() {
       style={{ fontFamily: "'Plus Jakarta Sans', 'Outfit', sans-serif" }}
     >
       {/* Precarga de portada y tipografías para reducir tiempo de primer pintado */}
-      <link rel="preload" as="image" href={IMAGEN_PORTADA_AEREA} fetchPriority="high" />
+      <link rel="preload" as="image" href={IMAGEN_PORTADA_HERO} fetchPriority="high" />
       <link rel="preconnect" href="https://ijzqqbybubruthargcnq.supabase.co" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -456,38 +451,16 @@ export default function ArienzoLandingPremium() {
 
       {/* NAVEGACIÓN */}
       <header className={`fixed top-0 w-full z-40 transition-all duration-500 ${scrolled ? 'bg-white/95 backdrop-blur-md shadow-sm py-4 md:py-5' : 'bg-transparent py-5 md:py-7'}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 flex justify-between items-center gap-3">
+        <div className="max-w-7xl mx-auto px-6 sm:px-8 md:px-12 flex justify-between items-center gap-4">
           <img 
             src={scrolled ? "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-terracota.svg" : "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-blanco.svg"} 
             alt="Arienzo Living Barbasquillo Manta"
-            className="w-[132px] sm:w-[155px] md:w-[195px] h-auto transition-all duration-500 shrink-0"
+            className="w-[136px] sm:w-[155px] md:w-[195px] h-auto transition-all duration-500 shrink-0"
           />
-
-          <nav className="hidden lg:flex items-center gap-8">
-            {[
-              { id: 'ubicacion', label: 'Ubicación' },
-              { id: 'amenidades', label: 'Amenidades' },
-              { id: 'planos', label: 'Planos' },
-              { id: 'galeria', label: 'Galería' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => irASeccion(item.id)}
-                className={`text-xs font-semibold uppercase tracking-[0.16em] transition-colors ${
-                  scrolled
-                    ? 'text-neutral-700 hover:text-[#964B36]'
-                    : 'text-white/90 hover:text-[#F3E6BE] [text-shadow:0_1px_6px_rgba(0,0,0,0.85)]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
 
           <button 
             onClick={() => abrirModalVIP()}
-            className={`text-[11px] sm:text-xs md:text-[13px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] px-4 py-2.5 sm:px-6 md:px-7 md:py-3 rounded-full transition-all duration-300 shrink-0 ${scrolled ? 'bg-[#964B36] text-white hover:bg-[#7d3e2c] shadow-sm' : 'bg-black/35 backdrop-blur-md text-white border border-white/75 hover:bg-white hover:text-[#964B36]'}`}
+            className={`text-[11px] sm:text-xs md:text-[13px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] px-5 py-2.5 sm:px-6 md:px-7 md:py-3 rounded-full transition-all duration-300 shrink-0 ${scrolled ? 'bg-[#964B36] text-white hover:bg-[#7d3e2c] shadow-sm' : 'bg-black/35 backdrop-blur-md text-white border border-white/75 hover:bg-white hover:text-[#964B36]'}`}
           >
             Registrarse
           </button>
@@ -497,14 +470,14 @@ export default function ArienzoLandingPremium() {
       {/* 1. HERO INMERSIVO */}
       <section className="relative min-h-[100svh] flex flex-col items-center justify-center bg-[#21242E] py-24 sm:py-28">
         <img 
-          src={IMAGEN_PORTADA_AEREA} 
-          alt="Arienzo Living Barbasquillo Manta - Vista Aérea Terraza y Rooftop"
+          src={IMAGEN_PORTADA_HERO} 
+          alt="Arienzo Living Barbasquillo Manta - Piscina y Rooftop"
           className="absolute inset-0 w-full h-full object-cover object-center z-0"
           fetchPriority="high"
           loading="eager"
           decoding="async"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/65 z-0"></div>
+        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/60 z-0"></div>
 
         <div className="relative z-10 text-center px-4 sm:px-6 w-full max-w-5xl mx-auto pt-10 sm:pt-12">
           <div className="mb-5 sm:mb-7 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
