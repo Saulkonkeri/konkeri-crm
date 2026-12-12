@@ -9,6 +9,8 @@ import IntroArienzo from './IntroArienzo';
 const WHATSAPP_ARIENZO = '593959520325';
 const INSTAGRAM_ARIENZO = 'https://instagram.com/arienzoliving';
 const FACEBOOK_ARIENZO = 'https://facebook.com/arienzoliving';
+const IMAGEN_PORTADA_AEREA =
+  'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/Arienzo%20-%20Aereo%20Terraza%202%20-%20RGB.jpg';
 const FOTO_ASESORA_WA =
   'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/Gemini_Generated_Image_24t68h24t68h24t6.jpeg';
 
@@ -56,6 +58,7 @@ export default function ArienzoLandingPremium() {
   const [formBrochure, setFormBrochure] = useState({ nombres: '', telefono: '', email: '', ciudad: '' });
 
   const imagenesGaleria = useMemo(() => [
+    IMAGEN_PORTADA_AEREA,
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-Exterior-Frontal.jpg",
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-PISCINA-PARA-PAGINA.jpg",
     "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-Interior-Departamento-1.jpg",
@@ -142,9 +145,10 @@ export default function ArienzoLandingPremium() {
     window.addEventListener('scroll', handleScrollNav, { passive: true });
 
     if (carruselRef.current) {
+      const indiceCentral = imagenesGaleria.length;
       setTimeout(() => {
-        if (carruselRef.current && carruselRef.current.children.length > 6) {
-          const itemCentral = carruselRef.current.children[6] as HTMLElement;
+        if (carruselRef.current && carruselRef.current.children.length > indiceCentral) {
+          const itemCentral = carruselRef.current.children[indiceCentral] as HTMLElement;
           const scrollPos = itemCentral.offsetLeft - (window.innerWidth / 2) + (itemCentral.clientWidth / 2);
           carruselRef.current.scrollTo({ left: scrollPos, behavior: 'instant' });
         }
@@ -152,7 +156,7 @@ export default function ArienzoLandingPremium() {
     }
 
     return () => window.removeEventListener('scroll', handleScrollNav);
-  }, []);
+  }, [imagenesGaleria.length]);
 
   const trackEventRadar = async (accion: string, detalle: string) => {
     if (typeof window !== 'undefined' && (window as any).fbq) {
@@ -189,6 +193,22 @@ export default function ArienzoLandingPremium() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [imagenIndex, imagenesGaleria.length, planoZoom, mostrarModalPlano]);
 
+  const desplazarCarrusel = (direccion: 'izq' | 'der') => {
+    if (!carruselRef.current) return;
+    const paso = Math.min(window.innerWidth * 0.45, 560);
+    carruselRef.current.scrollBy({
+      left: direccion === 'der' ? paso : -paso,
+      behavior: 'smooth',
+    });
+  };
+
+  const irASeccion = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const clickImagen = (index: number) => { 
     const realIndex = index % imagenesGaleria.length;
     trackEventRadar('VIO_ARQUITECTURA', `Abrió render ${realIndex + 1} de la galería`); 
@@ -213,11 +233,12 @@ export default function ArienzoLandingPremium() {
   };
 
   const abrirModalVIP = (modeloOpcional?: string) => { 
+    setSolicitudEnviada(false);
     if(modeloOpcional) {
-      setFormData({...formData, modeloCotizado: modeloOpcional});
+      setFormData((prev) => ({ ...prev, modeloCotizado: modeloOpcional }));
       trackEventRadar('INICIO_COTIZACION', `Clic en cotizar modelo: ${modeloOpcional}`);
     } else {
-      setFormData({...formData, modeloCotizado: ''});
+      setFormData((prev) => ({ ...prev, modeloCotizado: '' }));
     }
     trackEventRadar('ABRIO_FORMULARIO', 'Hizo clic en botón de Registrarse'); 
     setMostrarModalVip(true); 
@@ -407,7 +428,9 @@ export default function ArienzoLandingPremium() {
       className="min-h-screen bg-[#F9F7F5] text-neutral-800 antialiased selection:bg-[#964B36] selection:text-white overflow-x-hidden font-sans"
       style={{ fontFamily: "'Plus Jakarta Sans', 'Outfit', sans-serif" }}
     >
-      {/* Tipografía editorial con carácter: Outfit en títulos y Plus Jakarta Sans en lectura/UI */}
+      {/* Precarga de portada y tipografías para reducir tiempo de primer pintado */}
+      <link rel="preload" as="image" href={IMAGEN_PORTADA_AEREA} fetchPriority="high" />
+      <link rel="preconnect" href="https://ijzqqbybubruthargcnq.supabase.co" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link
@@ -436,9 +459,32 @@ export default function ArienzoLandingPremium() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 flex justify-between items-center gap-3">
           <img 
             src={scrolled ? "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-terracota.svg" : "https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-blanco.svg"} 
-            alt="Arienzo Logo"
+            alt="Arienzo Living Barbasquillo Manta"
             className="w-[132px] sm:w-[155px] md:w-[195px] h-auto transition-all duration-500 shrink-0"
           />
+
+          <nav className="hidden lg:flex items-center gap-8">
+            {[
+              { id: 'ubicacion', label: 'Ubicación' },
+              { id: 'amenidades', label: 'Amenidades' },
+              { id: 'planos', label: 'Planos' },
+              { id: 'galeria', label: 'Galería' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => irASeccion(item.id)}
+                className={`text-xs font-semibold uppercase tracking-[0.16em] transition-colors ${
+                  scrolled
+                    ? 'text-neutral-700 hover:text-[#964B36]'
+                    : 'text-white/90 hover:text-[#F3E6BE] [text-shadow:0_1px_6px_rgba(0,0,0,0.85)]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
           <button 
             onClick={() => abrirModalVIP()}
             className={`text-[11px] sm:text-xs md:text-[13px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.16em] px-4 py-2.5 sm:px-6 md:px-7 md:py-3 rounded-full transition-all duration-300 shrink-0 ${scrolled ? 'bg-[#964B36] text-white hover:bg-[#7d3e2c] shadow-sm' : 'bg-black/35 backdrop-blur-md text-white border border-white/75 hover:bg-white hover:text-[#964B36]'}`}
@@ -451,14 +497,14 @@ export default function ArienzoLandingPremium() {
       {/* 1. HERO INMERSIVO */}
       <section className="relative min-h-[100svh] flex flex-col items-center justify-center bg-[#21242E] py-24 sm:py-28">
         <img 
-          src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-PISCINA-PARA-PAGINA.jpg" 
-          alt="Arienzo Fachada"
-          className="absolute inset-0 w-full h-full object-cover z-0"
+          src={IMAGEN_PORTADA_AEREA} 
+          alt="Arienzo Living Barbasquillo Manta - Vista Aérea Terraza y Rooftop"
+          className="absolute inset-0 w-full h-full object-cover object-center z-0"
           fetchPriority="high"
           loading="eager"
           decoding="async"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/60 z-0"></div>
+        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/65 z-0"></div>
 
         <div className="relative z-10 text-center px-4 sm:px-6 w-full max-w-5xl mx-auto pt-10 sm:pt-12">
           <div className="mb-5 sm:mb-7 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
@@ -523,7 +569,7 @@ export default function ArienzoLandingPremium() {
       </section>
 
       {/* 2. UBICACIÓN */}
-      <section className="py-16 sm:py-20 md:py-32 px-4 sm:px-6 bg-[#F9F7F5] relative overflow-hidden">
+      <section id="ubicacion" className="scroll-mt-20 py-16 sm:py-20 md:py-32 px-4 sm:px-6 bg-[#F9F7F5] relative overflow-hidden">
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:40px_40px]"></div>
 
         <div className="max-w-6xl mx-auto relative z-10">
@@ -569,7 +615,7 @@ export default function ArienzoLandingPremium() {
                 <div className="relative w-full aspect-[4/5] md:aspect-[3/4] rounded-xl overflow-hidden shadow-2xl group z-10 bg-[#EAE3DC]">
                   <img 
                     src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/ubicacion-arienzo3.jpg" 
-                    alt="Ubicación Manta" 
+                    alt="Ubicación estratégica de Arienzo Living en Barbasquillo, Manta" 
                     className="absolute inset-0 w-full h-full object-cover"
                     loading="lazy"
                     decoding="async"
@@ -598,7 +644,7 @@ export default function ArienzoLandingPremium() {
       </div>
 
       {/* 3. AMENIDADES (AQUÍ EMPIEZA A APARECER EL BOTÓN FLOTANTE DE WHATSAPP) */}
-      <section ref={amenidadesRef} className="py-16 sm:py-20 md:py-28 px-4 sm:px-6 bg-white border-y border-[#EAE3DC] relative overflow-hidden">
+      <section id="amenidades" ref={amenidadesRef} className="scroll-mt-20 py-16 sm:py-20 md:py-28 px-4 sm:px-6 bg-white border-y border-[#EAE3DC] relative overflow-hidden">
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="text-center mb-12 sm:mb-16 md:mb-20">
             <span
@@ -623,7 +669,7 @@ export default function ArienzoLandingPremium() {
               <div className="aspect-[4/3] overflow-hidden relative bg-[#EAE3DC]">
                 <img 
                   src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-PISCINA-PARA-PAGINA.jpg" 
-                  alt="Piscina" 
+                  alt="Piscina y Rooftop de Arienzo Living" 
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
                   loading="lazy" 
                   decoding="async"
@@ -642,7 +688,7 @@ export default function ArienzoLandingPremium() {
               <div className="aspect-[4/3] overflow-hidden relative bg-[#EAE3DC]">
                 <img 
                   src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/render-living-arienzo.jpg" 
-                  alt="Living" 
+                  alt="Social Living y Gimnasio en Arienzo Living" 
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
                   loading="lazy" 
                   decoding="async"
@@ -661,7 +707,7 @@ export default function ArienzoLandingPremium() {
               <div className="aspect-[4/3] overflow-hidden relative bg-[#EAE3DC]">
                 <img 
                   src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/Arienzo-Plaza-Comercial-1-1.jpg" 
-                  alt="Comercial" 
+                  alt="Plaza Comercial de planta baja en Arienzo Living" 
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
                   loading="lazy" 
                   decoding="async"
@@ -680,7 +726,7 @@ export default function ArienzoLandingPremium() {
       </section>
 
       {/* 4.5. ESPACIOS DE AUTOR */}
-      <section className="py-20 sm:py-24 md:py-32 px-4 md:px-8 bg-[#FDFCFB] border-y border-[#EAE3DC] relative overflow-hidden">
+      <section id="planos" className="scroll-mt-20 py-20 sm:py-24 md:py-32 px-4 md:px-8 bg-[#FDFCFB] border-y border-[#EAE3DC] relative overflow-hidden">
         
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808008_1px,transparent_1px),linear-gradient(to_bottom,#80808008_1px,transparent_1px)] bg-[size:48px_48px] z-0"></div>
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-3xl h-[1px] bg-gradient-to-r from-transparent via-[#D1C292]/50 to-transparent z-0"></div>
@@ -773,6 +819,11 @@ export default function ArienzoLandingPremium() {
                 )}
                 <h3 className="text-xs md:text-sm font-semibold tracking-[0.22em] text-[#964B36] uppercase mb-1.5 md:mb-2">Distribución Espacial</h3>
                 <div className="text-3xl md:text-4xl font-semibold text-neutral-900 tracking-tight" style={{ fontFamily: "'Outfit', sans-serif" }}>{modeloActivo.area}</div>
+                {!modeloActivo.agotado && (
+                  <p className="text-xs sm:text-[13px] text-neutral-500 mt-1.5 font-medium">
+                    Reserva desde <strong className="text-neutral-800">$2.500</strong> · Entrada diferida durante construcción
+                  </p>
+                )}
               </div>
 
               <div className="w-full h-[280px] sm:h-[350px] md:h-[420px] bg-[#FDFCFB] flex items-center justify-center p-4 md:p-8 relative group cursor-zoom-in" onClick={(e) => { e.stopPropagation(); setPlanoZoom(modeloActivo.imagen); }}>
@@ -857,13 +908,31 @@ export default function ArienzoLandingPremium() {
       )}
 
       {/* 5. GALERÍA DEL PROYECTO (MISMO TONO CARBÓN QUE RESPALDO INSTITUCIONAL) */}
-      <section className="py-16 md:py-20 bg-[#21242E] relative overflow-hidden text-center">
+      <section id="galeria" className="scroll-mt-20 py-16 md:py-20 bg-[#21242E] relative overflow-hidden text-center">
         <div className="max-w-6xl mx-auto relative z-10 px-4 sm:px-6 mb-6">
           <span className="text-xs md:text-sm font-semibold tracking-[0.22em] sm:tracking-[0.24em] text-[#E8D9AD] uppercase mb-3 block">Galería del Proyecto</span>
           <h3 className="text-3xl md:text-4xl font-semibold text-white tracking-tight" style={{ fontFamily: "'Outfit', sans-serif" }}>Imágenes que hablan por sí solas.</h3>
         </div>
 
         <div className="relative w-full z-20 mb-8">
+          <button
+            type="button"
+            onClick={() => desplazarCarrusel('izq')}
+            aria-label="Imagen anterior"
+            className="hidden md:flex items-center justify-center w-11 h-11 rounded-full bg-black/55 hover:bg-[#964B36] text-white border border-white/25 backdrop-blur-md absolute left-6 top-1/2 -translate-y-1/2 z-30 transition-all shadow-lg"
+          >
+            &#8249;
+          </button>
+
+          <button
+            type="button"
+            onClick={() => desplazarCarrusel('der')}
+            aria-label="Imagen siguiente"
+            className="hidden md:flex items-center justify-center w-11 h-11 rounded-full bg-black/55 hover:bg-[#964B36] text-white border border-white/25 backdrop-blur-md absolute right-6 top-1/2 -translate-y-1/2 z-30 transition-all shadow-lg"
+          >
+            &#8250;
+          </button>
+
           <div 
             ref={carruselRef}
             className="flex overflow-x-auto snap-x snap-mandatory gap-4 md:gap-8 px-[50vw] py-8 items-center scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
@@ -876,7 +945,7 @@ export default function ArienzoLandingPremium() {
               >
                 <img 
                   src={img} 
-                  alt={`Render ${(index % imagenesGaleria.length) + 1}`} 
+                  alt={`Arienzo Living Barbasquillo Manta - Render ${(index % imagenesGaleria.length) + 1}`} 
                   className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity duration-500" 
                   loading="lazy"
                   decoding="async"
