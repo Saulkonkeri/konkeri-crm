@@ -27,6 +27,25 @@ interface PropiedadInventario {
   estado?: string;
 }
 
+interface PlantillaMensaje {
+  id: string;
+  label: string;
+  whatsapp: string;
+  asunto: string;
+  tituloCorreo?: string;
+  cuerpoCorreo?: string;
+  botonTexto?: string;
+  botonTipo?: 'wa' | 'calendly' | 'web';
+  esPersonalizada?: boolean;
+}
+
+interface AlmacenPlantillas {
+  overrides: Record<string, { label: string; whatsapp: string; asunto: string }>;
+  custom: PlantillaMensaje[];
+}
+
+const STORAGE_KEY_PLANTILLAS = 'arienzo_crm_plantillas_rapidas_v1';
+
 const MODELOS_ARIENZO: ModeloArienzoCRM[] = [
   {
     id: 'm1',
@@ -105,19 +124,6 @@ const MODELOS_ARIENZO: ModeloArienzoCRM[] = [
 const CALENDLY_URL = 'https://calendly.com/saul-intriago/asesoria-inmobiliaria';
 const WHATSAPP_ARIENZO = '593959520325';
 const LOGO_BLANCO = 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-blanco.svg';
-
-type TipoMensajeRapido =
-  | 'bienvenida'
-  | 'bienvenida_directa'
-  | 'precios'
-  | 'forma_pago'
-  | 'agendar'
-  | 'seguimiento'
-  | 'campana'
-  | 'lead_repetido'
-  | 'sin_respuesta'
-  | 'post_info'
-  | 'reserva';
 
 type TipoListaPrecio = 'lista1' | 'lista0';
 
@@ -220,6 +226,40 @@ const detectarInteresTextoInicial = (cliente: ClienteBasico): string => {
   return 'un departamento en Arienzo Living';
 };
 
+const aplicarVariables = (
+  texto: string,
+  vars: { nombre: string; asesor: string; interes: string }
+): string => {
+  return texto
+    .replace(/{nombre}/gi, vars.nombre)
+    .replace(/{asesor}/gi, vars.asesor)
+    .replace(/{interes}/gi, vars.interes);
+};
+
+const leerAlmacenPlantillas = (): AlmacenPlantillas => {
+  if (typeof window === 'undefined') return { overrides: {}, custom: [] };
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_PLANTILLAS);
+    if (!raw) return { overrides: {}, custom: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      overrides: parsed?.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {},
+      custom: Array.isArray(parsed?.custom) ? parsed.custom : [],
+    };
+  } catch {
+    return { overrides: {}, custom: [] };
+  }
+};
+
+const guardarAlmacenPlantillas = (data: AlmacenPlantillas) => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY_PLANTILLAS, JSON.stringify(data));
+  } catch (err) {
+    console.error('No se pudo guardar plantillas en localStorage:', err);
+  }
+};
+
 export default function ModalRespuestaRapida({
   cliente,
   modoInicial,
@@ -231,12 +271,19 @@ export default function ModalRespuestaRapida({
   onActividadRegistrada,
 }: ModalRespuestaRapidaProps) {
   const [modo, setModo] = useState<'mensajes' | 'cotizacion'>(modoInicial);
-  const [tipoMensaje, setTipoMensaje] = useState<TipoMensajeRapido>('bienvenida');
+  const [tipoMensaje, setTipoMensaje] = useState<string>('bienvenida');
   const [interesEditable, setInteresEditable] = useState<string>(() => detectarInteresTextoInicial(cliente));
   const [modeloId, setModeloId] = useState<string>(() => detectarModeloInicial(cliente));
   const [listaPrecio, setListaPrecio] = useState<TipoListaPrecio>('lista1');
   const [unidadSeleccionadaId, setUnidadSeleccionadaId] = useState<string | null>(null);
   const [precioEditado, setPrecioEditado] = useState<string>('');
+
+  const [almacenPlantillas, setAlmacenPlantillas] = useState<AlmacenPlantillas>({ overrides: {}, custom: [] });
+  const [modoEditor, setModoEditor] = useState<'cerrado' | 'editar' | 'crear'>('cerrado');
+  const [formLabel, setFormLabel] = useState('');
+  const [formWhatsapp, setFormWhatsapp] = useState('');
+  const [formAsunto, setFormAsunto] = useState('');
+  const [guardadoPlantillaOk, setGuardadoPlantillaOk] = useState(false);
 
   const [propiedades, setPropiedades] = useState<PropiedadInventario[]>([]);
   const [cargandoInventario, setCargandoInventario] = useState<boolean>(true);
@@ -251,10 +298,201 @@ export default function ModalRespuestaRapida({
 
   const primerNombre = (cliente.nombres || '').trim().split(' ')[0] || 'Cliente';
   const primerNombreRemitente = (nombreRemitente || 'Saúl').trim().split(' ')[0] || 'Saúl';
+  const interesTxt = interesEditable.trim() || 'un departamento en Arienzo Living';
+
   const modeloActivo = useMemo(
     () => MODELOS_ARIENZO.find((m) => m.id === modeloId) || MODELOS_ARIENZO[0],
     [modeloId]
   );
+
+  // Cargar plantillas guardadas en localStorage al abrir el modal
+  useEffect(() => {
+    setAlmacenPlantillas(leerAlmacenPlantillas());
+  }, []);
+
+  // Plantillas base por defecto (13)
+  const plantillasBase: PlantillaMensaje[] = useMemo(
+    () => [
+      {
+        id: 'bienvenida',
+        label: '1. Bienvenida',
+        whatsapp: plantillaBienvenida,
+        asunto: 'Información general · Arienzo Living, Barbasquillo',
+        tituloCorreo: 'Gracias por su interés en Arienzo Living',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Es un gusto saludarle. <strong>Arienzo Living</strong> es un edificio boutique de solo <strong>22 departamentos</strong> en Barbasquillo, Manta, diseñado por <strong>Diez + Muller</strong>, con entrega planificada en 26 meses.<br/><br/>Acabo de escribirle a su WhatsApp para orientarle según lo que busca y responder cualquier inquietud de forma directa.',
+        botonTexto: 'Ver proyecto en la web',
+        botonTipo: 'web',
+      },
+      {
+        id: 'bienvenida_directa',
+        label: '2. Bienvenida Directa',
+        whatsapp:
+          'Hola {nombre}, un gusto saludarle. Soy {asesor} de Arienzo Living, un proyecto boutique de solo 22 departamentos en Barbasquillo, Manta. Vi que nos llegó su interés por {interes}.\n\nPara ir directo a lo que necesita, cuénteme qué busca o qué presupuesto tiene en mente. ¿Le parece si coordinamos una llamada breve o una reunión corta para revisarlo?',
+        asunto: 'Opciones disponibles ({interes}) · Arienzo Living',
+        tituloCorreo: 'Opciones disponibles en Arienzo Living',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Un gusto saludarle. Vi que nos llegó su interés por <strong>{interes}</strong> en <strong>Arienzo Living</strong>, un proyecto boutique de solo 22 departamentos en Barbasquillo, Manta.<br/><br/>Para ir directo a lo que necesita, cuénteme qué busca o qué presupuesto tiene en mente. ¿Le parece si coordinamos una llamada breve o una reunión corta para revisarlo?',
+        botonTexto: 'Agendar 15 min',
+        botonTipo: 'calendly',
+      },
+      {
+        id: 'precios',
+        label: '3. Precios ($129k–$270k)',
+        whatsapp:
+          'Con gusto, {nombre}. En Arienzo Living estamos en etapa en planos (entrega en 26 meses) con departamentos desde $129.000 (1 dormitorio) hasta $270.000 (3 dormitorios), y la entrada se difiere durante la construcción. ¿Qué presupuesto aproximado o número de dormitorios tiene en mente para mostrarle las 2 mejores opciones?',
+        asunto: 'Rangos de inversión · Arienzo Living, Barbasquillo',
+        tituloCorreo: 'Rangos de inversión en etapa en planos',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>En Arienzo Living contamos con departamentos de <strong>1, 2 y 3 dormitorios</strong> en rangos desde <strong>$129.000 hasta $270.000</strong>. Al encontrarnos en etapa en planos (entrega en 26 meses), la entrada se difiere en cuotas cómodas durante la construcción.<br/><br/>Indíqueme por WhatsApp qué área o presupuesto aproximado tiene en mente para enviarle las 2 opciones que mejor encajen.',
+        botonTexto: 'Escribirme por WhatsApp',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'forma_pago',
+        label: '4. Forma de Pago',
+        whatsapp:
+          'Claro, {nombre}. Al estar en etapa en planos (entrega en 26 meses), la estructura es muy cómoda: se bloquea la unidad con $2.500 de reserva, se completa una cuota inicial a la firma de promesa, el saldo de entrada se difiere en cuotas mensuales durante la construcción y el resto se paga contra entrega o con crédito hipotecario.\n\n¿Con qué cuota mensual aproximada se sentiría cómodo para armarle una proyección personalizada?',
+        asunto: 'Forma de pago y financiamiento · Arienzo Living',
+        tituloCorreo: 'Estructura de pago en etapa en planos',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Comprar en planos en <strong>Arienzo Living</strong> (entrega en 26 meses) le permite estructurar su inversión de forma flexible:<br/><br/>• <strong>Reserva:</strong> $2.500 para bloquear la unidad.<br/>• <strong>Cuota inicial:</strong> a la firma de promesa de compraventa.<br/>• <strong>Diferido en obra:</strong> cuotas mensuales cómodas durante la construcción.<br/>• <strong>Saldo final:</strong> contra entrega o mediante crédito hipotecario.<br/><br/>Si me indica qué cuota mensual aproximada prefiere, le preparo una corrida personalizada sin compromiso.',
+        botonTexto: 'Pedir corrida por WhatsApp',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'agendar',
+        label: '5. Agendar Cita',
+        whatsapp: `Perfecto, {nombre}. Para mostrarle la disponibilidad en vivo, revisar los planos a detalle y armar una corrida a su medida, podemos hacer una presentación rápida de 15 minutos por Zoom o en nuestra oficina en Manta Business Center. Puede elegir el horario que mejor le quede aquí: ${CALENDLY_URL}`,
+        asunto: 'Agendar presentación · Arienzo Living',
+        tituloCorreo: 'Presentación personalizada · 15 minutos',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Será un gusto mostrarle en una presentación breve de 15 minutos (por Zoom o en nuestra oficina en Manta Business Center) los planos detallados, la disponibilidad en vivo y una proyección de pagos adaptada a su preferencia.',
+        botonTexto: 'Elegir fecha y hora',
+        botonTipo: 'calendly',
+      },
+      {
+        id: 'seguimiento',
+        label: '6. Seguimiento',
+        whatsapp:
+          'Hola {nombre}, ¿cómo le va? Le saluda {asesor} de Arienzo Living. Solo pasaba a confirmar si pudo revisar la información que le compartí o si prefiere que evaluemos otra tipología/plan de pagos.\n\n¿Sigue buscando opción en Manta o por ahora dejó el tema en pausa?',
+        asunto: 'Seguimiento · Arienzo Living, Barbasquillo',
+        tituloCorreo: 'Seguimiento · Arienzo Living, Barbasquillo',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Espero que se encuentre muy bien. Quería confirmar si pudo revisar la información de <strong>Arienzo Living</strong> o si le gustaría evaluar otra distribución o plan de pagos.<br/><br/>Quedo atento por WhatsApp para ayudarle cuando mejor le convenga.',
+        botonTexto: 'Responder por WhatsApp',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'campana',
+        label: '7. Campaña',
+        whatsapp: plantillaCampana,
+        asunto: 'Oportunidad en planos · Arienzo Living, Barbasquillo',
+        tituloCorreo: 'Beneficios vigentes en Arienzo Living',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Le escribo para compartirle las condiciones vigentes de nuestra etapa en planos en Barbasquillo, Manta. Quedo atento por WhatsApp si desea revisar las unidades disponibles actualmente.',
+        botonTexto: 'Consultar disponibilidad',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'lead_repetido',
+        label: '8. Lead Repetido',
+        whatsapp:
+          'Hola {nombre}, ¿cómo le va? Le saluda nuevamente {asesor} de Arienzo Living en Barbasquillo. Vimos que nos volvió a llegar su registro y qué gusto que siga considerando el proyecto.\n\nCuénteme qué presupuesto tiene en mente en este momento para mostrarle un par de buenas opciones y estructurar una propuesta a su medida. ¿Le queda bien coordinar una pequeña llamada o una reunión?',
+        asunto: 'Unidades disponibles · Arienzo Living, Barbasquillo',
+        tituloCorreo: 'Unidades disponibles en Arienzo Living',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Vimos que nos volvió a llegar su registro y qué gusto que siga considerando <strong>Arienzo Living</strong> (Barbasquillo, Manta).<br/><br/>Cuénteme qué presupuesto tiene en mente en este momento para mostrarle un par de buenas opciones y estructurar una propuesta a su medida. ¿Le queda bien coordinar una pequeña llamada o una reunión?',
+        botonTexto: 'Agendar reunión',
+        botonTipo: 'calendly',
+      },
+      {
+        id: 'sin_respuesta',
+        label: '9. Sin Respuesta',
+        whatsapp:
+          'Hola {nombre}, ¿cómo le va? Le saluda {asesor} de Arienzo Living en Barbasquillo, Manta. Estuve tratando de comunicarme con usted para compartirle la información del proyecto.\n\n¿Podría confirmarme por aquí si sigue interesado o a qué hora prefiere que conversemos?',
+        asunto: 'Información sobre Arienzo Living · Barbasquillo, Manta',
+        tituloCorreo: 'Información sobre Arienzo Living · Barbasquillo, Manta',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Estuve tratando de comunicarme con usted estos días para compartirle la información y disponibilidad actual de <strong>Arienzo Living</strong> en Barbasquillo, Manta.<br/><br/>Por favor confírmeme si sigue evaluando opciones en la zona o a qué hora prefiere que conversemos.',
+        botonTexto: 'Responder por WhatsApp',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'post_info',
+        label: '10. Post-Info',
+        whatsapp:
+          'Hola {nombre}, ¿cómo le va? Le saluda {asesor} de Arienzo Living. Le escribo sobre la información que le compartí del proyecto para saber qué le pareció.\n\nCuénteme si mantiene el interés en avanzar o si prefiere que conversemos unos minutos para revisar números y disponibilidad.',
+        asunto: '¿Qué le pareció la información? · Arienzo Living, Barbasquillo',
+        tituloCorreo: '¿Qué le pareció la propuesta de Arienzo Living?',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Le escribo sobre la información que le compartí de <strong>Arienzo Living</strong> en Barbasquillo, Manta, para saber qué le pareció.<br/><br/>Cuénteme si mantiene el interés en avanzar o si prefiere que conversemos unos minutos para revisar los números y la disponibilidad actual.',
+        botonTexto: 'Conversar por WhatsApp',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'reserva',
+        label: '11. Reserva ($2.500)',
+        whatsapp:
+          'Hola {nombre}, ¿cómo le va? Le saluda {asesor} de Arienzo Living en Barbasquillo, Manta. Quería comentarle que aún puede ser parte de Arienzo Living.\n\nEs muy sencillo: escoge el modelo de 1, 2 o 3 dormitorios y el piso disponible que más le guste, reserva con $2.500 y listo, ya asegura su departamento.\n\n¿Le gustaría que revisemos qué unidades siguen disponibles en este momento?',
+        asunto: 'Asegure su departamento con $2.500 · Arienzo Living, Barbasquillo',
+        tituloCorreo: 'Asegure su departamento con $2.500 · Arienzo Living',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Es un gusto saludarle. Quería comentarle que aún puede ser parte de <strong>Arienzo Living</strong> en Barbasquillo, Manta.<br/><br/>Es muy sencillo: escoge el modelo de <strong>1, 2 o 3 dormitorios</strong> y el piso disponible que más le guste, reserva con <strong>$2.500</strong> y listo, ya asegura su departamento.<br/><br/>Escríbame por WhatsApp si desea que revisemos qué unidades siguen disponibles en este momento.',
+        botonTexto: 'Consultar disponibilidad',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'otra_ciudad',
+        label: '12. Otra Ciudad',
+        whatsapp:
+          'Hola {nombre}, ¿cómo le va? Soy {asesor} de Arienzo Living, un proyecto boutique de solo 22 departamentos en Barbasquillo, Manta. Vi que nos llegó su interés por el proyecto y será un gusto orientarle.\n\nPor cierto, ¿desde qué ciudad nos escribe? Así le comparto la información enfocada en lo que busca, ya sea para inversión o para disfrutar en Manta.',
+        asunto: 'Arienzo Living · Barbasquillo, Manta',
+        tituloCorreo: 'Bienvenido a Arienzo Living · Barbasquillo, Manta',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Es un gusto saludarle. Vi que nos llegó su interés por <strong>Arienzo Living</strong>, nuestro proyecto boutique de solo <strong>22 departamentos</strong> en Barbasquillo, Manta.<br/><br/>Cuénteme desde qué ciudad nos escribe y si lo está evaluando como inversión o para disfrutar en Manta, para compartirle las opciones que mejor encajen con usted.',
+        botonTexto: 'Responder por WhatsApp',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'activar_chat',
+        label: '13. Activar Chat',
+        whatsapp:
+          '¡Qué excelente, {nombre}! Para mostrarle justo las opciones que mejor encajan con usted y no llenarle de información innecesaria, cuénteme: ¿lo está evaluando para vivir, vacacionar o como inversión en Manta?\n\nSegún eso le indico qué unidades siguen disponibles y cómo funciona el plan de pagos.',
+        asunto: 'Opciones a su medida · Arienzo Living, Barbasquillo',
+        tituloCorreo: 'Opciones a su medida en Arienzo Living',
+        cuerpoCorreo:
+          'Estimado(a) {nombre},<br/><br/>Para mostrarle justo las opciones de <strong>Arienzo Living</strong> que mejor encajan con usted, cuénteme si lo está evaluando para vivir, vacacionar o como inversión en Manta.<br/><br/>Según eso le indico qué unidades siguen disponibles y cómo funciona el plan de pagos.',
+        botonTexto: 'Conversar por WhatsApp',
+        botonTipo: 'wa',
+      },
+    ],
+    [plantillaBienvenida, plantillaCampana]
+  );
+
+  // Combinar plantillas base + ediciones guardadas + plantillas nuevas creadas por el usuario
+  const todasLasPlantillas: PlantillaMensaje[] = useMemo(() => {
+    const baseConEdiciones = plantillasBase.map((p) => {
+      const ov = almacenPlantillas.overrides[p.id];
+      if (!ov) return p;
+      return {
+        ...p,
+        label: ov.label,
+        whatsapp: ov.whatsapp,
+        asunto: ov.asunto,
+        // Al editar una plantilla, sincronizamos el correo con el texto editado
+        cuerpoCorreo: undefined,
+      };
+    });
+    return [...baseConEdiciones, ...almacenPlantillas.custom];
+  }, [plantillasBase, almacenPlantillas]);
+
+  const plantillaActiva = useMemo(
+    () => todasLasPlantillas.find((p) => p.id === tipoMensaje) || todasLasPlantillas[0],
+    [todasLasPlantillas, tipoMensaje]
+  );
+
+  const tieneOverrideActivo = Boolean(almacenPlantillas.overrides[plantillaActiva.id]);
 
   // Leer inventario en tiempo real desde Supabase
   useEffect(() => {
@@ -368,75 +606,130 @@ export default function ModalRespuestaRapida({
     );
   };
 
+  // Funciones del Editor / Creador de Plantillas
+  const abrirEditorActual = () => {
+    setFormLabel(plantillaActiva.label);
+    setFormWhatsapp(plantillaActiva.whatsapp);
+    setFormAsunto(plantillaActiva.asunto);
+    setModoEditor('editar');
+  };
+
+  const abrirCreadorNueva = () => {
+    const siguienteNumero = todasLasPlantillas.length + 1;
+    setFormLabel(`${siguienteNumero}. `);
+    setFormWhatsapp(
+      'Hola {nombre}, ¿cómo le va? Le saluda {asesor} de Arienzo Living en Barbasquillo, Manta.\n\n'
+    );
+    setFormAsunto('Arienzo Living · Barbasquillo, Manta');
+    setModoEditor('crear');
+  };
+
+  const guardarCambiosPlantilla = () => {
+    const labelLimpio = formLabel.trim();
+    const waLimpio = formWhatsapp.trim();
+    const asuntoLimpio = formAsunto.trim() || 'Arienzo Living · Barbasquillo, Manta';
+
+    if (!labelLimpio || !waLimpio) {
+      alert('Por favor ingresa un nombre y el texto del mensaje.');
+      return;
+    }
+
+    let nuevoAlmacen: AlmacenPlantillas;
+
+    if (modoEditor === 'crear') {
+      const nuevoId = `custom_${Date.now()}`;
+      const nuevaPlantilla: PlantillaMensaje = {
+        id: nuevoId,
+        label: labelLimpio,
+        whatsapp: waLimpio,
+        asunto: asuntoLimpio,
+        botonTexto: 'Responder por WhatsApp',
+        botonTipo: 'wa',
+        esPersonalizada: true,
+      };
+      nuevoAlmacen = {
+        ...almacenPlantillas,
+        custom: [...almacenPlantillas.custom, nuevaPlantilla],
+      };
+      setAlmacenPlantillas(nuevoAlmacen);
+      guardarAlmacenPlantillas(nuevoAlmacen);
+      setTipoMensaje(nuevoId);
+    } else if (plantillaActiva.esPersonalizada) {
+      nuevoAlmacen = {
+        ...almacenPlantillas,
+        custom: almacenPlantillas.custom.map((c) =>
+          c.id === plantillaActiva.id
+            ? { ...c, label: labelLimpio, whatsapp: waLimpio, asunto: asuntoLimpio }
+            : c
+        ),
+      };
+      setAlmacenPlantillas(nuevoAlmacen);
+      guardarAlmacenPlantillas(nuevoAlmacen);
+    } else {
+      nuevoAlmacen = {
+        ...almacenPlantillas,
+        overrides: {
+          ...almacenPlantillas.overrides,
+          [plantillaActiva.id]: {
+            label: labelLimpio,
+            whatsapp: waLimpio,
+            asunto: asuntoLimpio,
+          },
+        },
+      };
+      setAlmacenPlantillas(nuevoAlmacen);
+      guardarAlmacenPlantillas(nuevoAlmacen);
+    }
+
+    setModoEditor('cerrado');
+    setGuardadoPlantillaOk(true);
+    setTimeout(() => setGuardadoPlantillaOk(false), 2200);
+  };
+
+  const restaurarPlantillaOriginal = () => {
+    const nuevosOverrides = { ...almacenPlantillas.overrides };
+    delete nuevosOverrides[plantillaActiva.id];
+    const nuevoAlmacen: AlmacenPlantillas = {
+      ...almacenPlantillas,
+      overrides: nuevosOverrides,
+    };
+    setAlmacenPlantillas(nuevoAlmacen);
+    guardarAlmacenPlantillas(nuevoAlmacen);
+    setModoEditor('cerrado');
+  };
+
+  const eliminarPlantillaPersonalizada = () => {
+    if (!plantillaActiva.esPersonalizada) return;
+    const confirmar = window.confirm(`¿Eliminar la plantilla "${plantillaActiva.label}"?`);
+    if (!confirmar) return;
+
+    const nuevoAlmacen: AlmacenPlantillas = {
+      ...almacenPlantillas,
+      custom: almacenPlantillas.custom.filter((c) => c.id !== plantillaActiva.id),
+    };
+    setAlmacenPlantillas(nuevoAlmacen);
+    guardarAlmacenPlantillas(nuevoAlmacen);
+    setTipoMensaje('bienvenida');
+    setModoEditor('cerrado');
+  };
+
+  const insertarVariable = (variable: string) => {
+    setFormWhatsapp((prev) => `${prev}${prev.endsWith(' ') || prev === '' ? '' : ' '}${variable}`);
+  };
+
   // Construir textos automáticamente cuando cambia modo, plantilla, modelo o precio
   useEffect(() => {
     setCorreoEnviadoOk(false);
 
     if (modo === 'mensajes') {
-      if (tipoMensaje === 'bienvenida') {
-        setTextoWhatsApp(plantillaBienvenida.replace(/{nombre}/g, primerNombre));
-        setAsuntoCorreo('Información general · Arienzo Living, Barbasquillo');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'bienvenida_directa') {
-        const interesTxt = interesEditable.trim() || 'un departamento en Arienzo Living';
-        setTextoWhatsApp(
-          `Hola ${primerNombre}, un gusto saludarle. Soy ${primerNombreRemitente} de Arienzo Living, un proyecto boutique de solo 22 departamentos en Barbasquillo, Manta. Vi que nos llegó su interés por ${interesTxt}.\n\nPara ir directo a lo que necesita, cuénteme qué busca o qué presupuesto tiene en mente. ¿Le parece si coordinamos una llamada breve o una reunión corta para revisarlo?`
-        );
-        setAsuntoCorreo(`Opciones disponibles (${interesTxt}) · Arienzo Living`);
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'precios') {
-        setTextoWhatsApp(
-          `Con gusto, ${primerNombre}. En Arienzo Living estamos en etapa en planos (entrega en 26 meses) con departamentos desde $129.000 (1 dormitorio) hasta $270.000 (3 dormitorios), y la entrada se difiere durante la construcción. ¿Qué presupuesto aproximado o número de dormitorios tiene en mente para mostrarle las 2 mejores opciones?`
-        );
-        setAsuntoCorreo('Rangos de inversión · Arienzo Living, Barbasquillo');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'forma_pago') {
-        setTextoWhatsApp(
-          `Claro, ${primerNombre}. Al estar en etapa en planos (entrega en 26 meses), la estructura es muy cómoda: se bloquea la unidad con $2.500 de reserva, se completa una cuota inicial a la firma de promesa, el saldo de entrada se difiere en cuotas mensuales durante la construcción y el resto se paga contra entrega o con crédito hipotecario.\n\n¿Con qué cuota mensual aproximada se sentiría cómodo para armarle una proyección personalizada?`
-        );
-        setAsuntoCorreo('Forma de pago y financiamiento · Arienzo Living');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'agendar') {
-        setTextoWhatsApp(
-          `Perfecto, ${primerNombre}. Para mostrarle la disponibilidad en vivo, revisar los planos a detalle y armar una corrida a su medida, podemos hacer una presentación rápida de 15 minutos por Zoom o en nuestra oficina en Manta Business Center. Puede elegir el horario que mejor le quede aquí: ${CALENDLY_URL}`
-        );
-        setAsuntoCorreo('Agendar presentación · Arienzo Living');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'seguimiento') {
-        setTextoWhatsApp(
-          `Hola ${primerNombre}, ¿cómo le va? Le saluda ${primerNombreRemitente} de Arienzo Living. Solo pasaba a confirmar si pudo revisar la información que le compartí o si prefiere que evaluemos otra tipología/plan de pagos.\n\n¿Sigue buscando opción en Manta o por ahora dejó el tema en pausa?`
-        );
-        setAsuntoCorreo('Seguimiento · Arienzo Living, Barbasquillo');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'campana') {
-        setTextoWhatsApp(plantillaCampana.replace(/{nombre}/g, primerNombre));
-        setAsuntoCorreo('Oportunidad en planos · Arienzo Living, Barbasquillo');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'lead_repetido') {
-        setTextoWhatsApp(
-          `Hola ${primerNombre}, ¿cómo le va? Le saluda nuevamente ${primerNombreRemitente} de Arienzo Living en Barbasquillo. Vimos que nos volvió a llegar su registro y qué gusto que siga considerando el proyecto.\n\nCuénteme qué presupuesto tiene en mente en este momento para mostrarle un par de buenas opciones y estructurar una propuesta a su medida. ¿Le queda bien coordinar una pequeña llamada o una reunión?`
-        );
-        setAsuntoCorreo('Unidades disponibles · Arienzo Living, Barbasquillo');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'sin_respuesta') {
-        setTextoWhatsApp(
-          `Hola ${primerNombre}, ¿cómo le va? Le saluda ${primerNombreRemitente} de Arienzo Living en Barbasquillo, Manta. Estuve tratando de comunicarme con usted para compartirle la información del proyecto.\n\n¿Podría confirmarme por aquí si sigue interesado o a qué hora prefiere que conversemos?`
-        );
-        setAsuntoCorreo('Información sobre Arienzo Living · Barbasquillo, Manta');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'post_info') {
-        setTextoWhatsApp(
-          `Hola ${primerNombre}, ¿cómo le va? Le saluda ${primerNombreRemitente} de Arienzo Living. Le escribo sobre la información que le compartí del proyecto para saber qué le pareció.\n\nCuénteme si mantiene el interés en avanzar o si prefiere que conversemos unos minutos para revisar números y disponibilidad.`
-        );
-        setAsuntoCorreo('¿Qué le pareció la información? · Arienzo Living, Barbasquillo');
-        setNotaExtraCorreo('');
-      } else if (tipoMensaje === 'reserva') {
-        setTextoWhatsApp(
-          `Hola ${primerNombre}, ¿cómo le va? Le saluda ${primerNombreRemitente} de Arienzo Living en Barbasquillo, Manta. Quería comentarle que aún puede ser parte de Arienzo Living.\n\nEs muy sencillo: escoge el modelo de 1, 2 o 3 dormitorios y el piso disponible que más le guste, reserva con $2.500 y listo, ya asegura su departamento.\n\n¿Le gustaría que revisemos qué unidades siguen disponibles en este momento?`
-        );
-        setAsuntoCorreo('Asegure su departamento con $2.500 · Arienzo Living, Barbasquillo');
-        setNotaExtraCorreo('');
-      }
+      const vars = {
+        nombre: primerNombre,
+        asesor: primerNombreRemitente,
+        interes: interesTxt,
+      };
+      setTextoWhatsApp(aplicarVariables(plantillaActiva.whatsapp, vars));
+      setAsuntoCorreo(aplicarVariables(plantillaActiva.asunto, vars));
+      setNotaExtraCorreo('');
     } else {
       const precioFormateado = formatearPrecioUSD(precioEditado);
       const textoPrecio = precioFormateado || '[INGRESAR PRECIO]';
@@ -459,16 +752,14 @@ export default function ModalRespuestaRapida({
     }
   }, [
     modo,
-    tipoMensaje,
-    interesEditable,
+    plantillaActiva,
+    interesTxt,
     modeloActivo,
     precioEditado,
     unidadSeleccionadaId,
     infoModeloActivo.disponibles,
     primerNombre,
     primerNombreRemitente,
-    plantillaBienvenida,
-    plantillaCampana,
     cliente.email,
   ]);
 
@@ -573,81 +864,28 @@ export default function ModalRespuestaRapida({
 </html>`;
     }
 
-    const interesTxt = interesEditable.trim() || 'un departamento en Arienzo Living';
-
-    const bloquesMensaje: Record<
-      TipoMensajeRapido,
-      { titulo: string; cuerpo: string; botonTexto: string; botonUrl: string }
-    > = {
-      bienvenida: {
-        titulo: 'Gracias por su interés en Arienzo Living',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Es un gusto saludarle. <strong>Arienzo Living</strong> es un edificio boutique de solo <strong>22 departamentos</strong> en Barbasquillo, Manta, diseñado por <strong>Diez + Muller</strong>, con entrega planificada en 26 meses.<br/><br/>Acabo de escribirle a su WhatsApp para orientarle según lo que busca y responder cualquier inquietud de forma directa.`,
-        botonTexto: 'Ver proyecto en la web',
-        botonUrl: 'https://arienzoliving.com',
-      },
-      bienvenida_directa: {
-        titulo: 'Opciones disponibles en Arienzo Living',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Un gusto saludarle. Vi que nos llegó su interés por <strong>${interesTxt}</strong> en <strong>Arienzo Living</strong>, un proyecto boutique de solo 22 departamentos en Barbasquillo, Manta.<br/><br/>Para ir directo a lo que necesita, cuénteme qué busca o qué presupuesto tiene en mente. ¿Le parece si coordinamos una llamada breve o una reunión corta para revisarlo?`,
-        botonTexto: 'Agendar 15 min',
-        botonUrl: CALENDLY_URL,
-      },
-      precios: {
-        titulo: 'Rangos de inversión en etapa en planos',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>En Arienzo Living contamos con departamentos de <strong>1, 2 y 3 dormitorios</strong> en rangos desde <strong>$129.000 hasta $270.000</strong>. Al encontrarnos en etapa en planos (entrega en 26 meses), la entrada se difiere en cuotas cómodas durante la construcción.<br/><br/>Indíqueme por WhatsApp qué área o presupuesto aproximado tiene en mente para enviarle las 2 opciones que mejor encajen.`,
-        botonTexto: 'Escribirme por WhatsApp',
-        botonUrl: enlaceWA,
-      },
-      forma_pago: {
-        titulo: 'Estructura de pago en etapa en planos',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Comprar en planos en <strong>Arienzo Living</strong> (entrega en 26 meses) le permite estructurar su inversión de forma flexible:<br/><br/>• <strong>Reserva:</strong> $2.500 para bloquear la unidad.<br/>• <strong>Cuota inicial:</strong> a la firma de promesa de compraventa.<br/>• <strong>Diferido en obra:</strong> cuotas mensuales cómodas durante la construcción.<br/>• <strong>Saldo final:</strong> contra entrega o mediante crédito hipotecario.<br/><br/>Si me indica qué cuota mensual aproximada prefiere, le preparo una corrida personalizada sin compromiso.`,
-        botonTexto: 'Pedir corrida por WhatsApp',
-        botonUrl: enlaceWA,
-      },
-      agendar: {
-        titulo: 'Presentación personalizada · 15 minutos',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Será un gusto mostrarle en una presentación breve de 15 minutos (por Zoom o en nuestra oficina en Manta Business Center) los planos detallados, la disponibilidad en vivo y una proyección de pagos adaptada a su preferencia.`,
-        botonTexto: 'Elegir fecha y hora',
-        botonUrl: CALENDLY_URL,
-      },
-      seguimiento: {
-        titulo: 'Seguimiento · Arienzo Living, Barbasquillo',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Espero que se encuentre muy bien. Quería confirmar si pudo revisar la información de <strong>Arienzo Living</strong> o si le gustaría evaluar otra distribución o plan de pagos.<br/><br/>Quedo atento por WhatsApp para ayudarle cuando mejor le convenga.`,
-        botonTexto: 'Responder por WhatsApp',
-        botonUrl: enlaceWA,
-      },
-      campana: {
-        titulo: 'Beneficios vigentes en Arienzo Living',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Le escribo para compartirle las condiciones vigentes de nuestra etapa en planos en Barbasquillo, Manta. Quedo atento por WhatsApp si desea revisar las unidades disponibles actualmente.`,
-        botonTexto: 'Consultar disponibilidad',
-        botonUrl: enlaceWA,
-      },
-      lead_repetido: {
-        titulo: 'Unidades disponibles en Arienzo Living',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Vimos que nos volvió a llegar su registro y qué gusto que siga considerando <strong>Arienzo Living</strong> (Barbasquillo, Manta).<br/><br/>Cuénteme qué presupuesto tiene en mente en este momento para mostrarle un par de buenas opciones y estructurar una propuesta a su medida. ¿Le queda bien coordinar una pequeña llamada o una reunión?`,
-        botonTexto: 'Agendar reunión',
-        botonUrl: CALENDLY_URL,
-      },
-      sin_respuesta: {
-        titulo: 'Información sobre Arienzo Living · Barbasquillo, Manta',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Estuve tratando de comunicarme con usted estos días para compartirle la información y disponibilidad actual de <strong>Arienzo Living</strong> en Barbasquillo, Manta.<br/><br/>Por favor confírmeme si sigue evaluando opciones en la zona o a qué hora prefiere que conversemos.`,
-        botonTexto: 'Responder por WhatsApp',
-        botonUrl: enlaceWA,
-      },
-      post_info: {
-        titulo: '¿Qué le pareció la propuesta de Arienzo Living?',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Le escribo sobre la información que le compartí de <strong>Arienzo Living</strong> en Barbasquillo, Manta, para saber qué le pareció.<br/><br/>Cuénteme si mantiene el interés en avanzar o si prefiere que conversemos unos minutos para revisar los números y la disponibilidad actual.`,
-        botonTexto: 'Conversar por WhatsApp',
-        botonUrl: enlaceWA,
-      },
-      reserva: {
-        titulo: 'Asegure su departamento con $2.500 · Arienzo Living',
-        cuerpo: `Estimado(a) ${primerNombre},<br/><br/>Es un gusto saludarle. Quería comentarle que aún puede ser parte de <strong>Arienzo Living</strong> en Barbasquillo, Manta.<br/><br/>Es muy sencillo: escoge el modelo de <strong>1, 2 o 3 dormitorios</strong> y el piso disponible que más le guste, reserva con <strong>$2.500</strong> y listo, ya asegura su departamento.<br/><br/>Escríbame por WhatsApp si desea que revisemos qué unidades siguen disponibles en este momento.`,
-        botonTexto: 'Consultar disponibilidad',
-        botonUrl: enlaceWA,
-      },
+    const vars = {
+      nombre: primerNombre,
+      asesor: primerNombreRemitente,
+      interes: interesTxt,
     };
 
-    const bloque = bloquesMensaje[tipoMensaje];
+    const titulo = aplicarVariables(
+      plantillaActiva.tituloCorreo || plantillaActiva.asunto || 'Arienzo Living · Barbasquillo, Manta',
+      vars
+    );
+
+    const cuerpo = plantillaActiva.cuerpoCorreo
+      ? aplicarVariables(plantillaActiva.cuerpoCorreo, vars)
+      : aplicarVariables(plantillaActiva.whatsapp, vars).replace(/\n/g, '<br/>');
+
+    const botonTexto = plantillaActiva.botonTexto || 'Responder por WhatsApp';
+    const botonUrl =
+      plantillaActiva.botonTipo === 'calendly'
+        ? CALENDLY_URL
+        : plantillaActiva.botonTipo === 'web'
+          ? 'https://arienzoliving.com'
+          : enlaceWA;
 
     return `<!DOCTYPE html>
 <html>
@@ -664,9 +902,9 @@ export default function ModalRespuestaRapida({
           <tr>
             <td style="padding:36px; color:#21242E;">
               <p style="margin:0 0 6px 0; font-size:11px; font-weight:bold; letter-spacing:2px; color:#964B36; text-transform:uppercase;">Barbasquillo · Manta</p>
-              <h1 style="margin:0 0 18px 0; font-size:21px; color:#21242E;">${bloque.titulo}</h1>
-              <p style="margin:0 0 26px 0; color:#415364; font-size:15px; line-height:1.65;">${bloque.cuerpo}</p>
-              <a href="${bloque.botonUrl}" style="display:inline-block; background-color:#964B36; color:#ffffff; text-decoration:none; padding:13px 26px; border-radius:30px; font-size:12px; font-weight:bold; text-transform:uppercase; letter-spacing:1px;">${bloque.botonTexto}</a>
+              <h1 style="margin:0 0 18px 0; font-size:21px; color:#21242E;">${titulo}</h1>
+              <p style="margin:0 0 26px 0; color:#415364; font-size:15px; line-height:1.65;">${cuerpo}</p>
+              <a href="${botonUrl}" style="display:inline-block; background-color:#964B36; color:#ffffff; text-decoration:none; padding:13px 26px; border-radius:30px; font-size:12px; font-weight:bold; text-transform:uppercase; letter-spacing:1px;">${botonTexto}</a>
             </td>
           </tr>
           ${firmaHTML}
@@ -726,7 +964,7 @@ export default function ModalRespuestaRapida({
     const etiquetaDetalle =
       modo === 'cotizacion'
         ? `Cotización Modelo ${modeloActivo.dorms}D (${modeloActivo.area})`
-        : `Plantilla "${tipoMensaje}"`;
+        : `Plantilla "${plantillaActiva.label}"`;
 
     try {
       await registrarEnSupabase('WhatsApp', etiquetaDetalle);
@@ -798,8 +1036,8 @@ export default function ModalRespuestaRapida({
     () => generarHTMLCorreo(),
     [
       modo,
-      tipoMensaje,
-      interesEditable,
+      plantillaActiva,
+      interesTxt,
       modeloActivo,
       precioEditado,
       unidadSeleccionadaId,
@@ -848,7 +1086,10 @@ export default function ModalRespuestaRapida({
         <div className="bg-white border-b border-neutral-200 px-5 py-3 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
           <div className="flex bg-[#dce3eb]/60 p-1 rounded-xl">
             <button
-              onClick={() => setModo('mensajes')}
+              onClick={() => {
+                setModo('mensajes');
+                setModoEditor('cerrado');
+              }}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
                 modo === 'mensajes'
                   ? 'bg-[#21242E] text-white shadow-sm'
@@ -858,7 +1099,10 @@ export default function ModalRespuestaRapida({
               💬 Mensajes y Bienvenida
             </button>
             <button
-              onClick={() => setModo('cotizacion')}
+              onClick={() => {
+                setModo('cotizacion');
+                setModoEditor('cerrado');
+              }}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
                 modo === 'cotizacion'
                   ? 'bg-[#964B36] text-white shadow-sm'
@@ -879,24 +1123,15 @@ export default function ModalRespuestaRapida({
         <div className="bg-white border-b border-neutral-200 px-5 py-3 flex-shrink-0">
           {modo === 'mensajes' ? (
             <div className="space-y-2.5">
-              <div className="flex flex-wrap gap-2">
-                {[
-                  { id: 'bienvenida', label: '1. Bienvenida' },
-                  { id: 'bienvenida_directa', label: '2. Bienvenida Directa' },
-                  { id: 'precios', label: '3. Precios ($129k–$270k)' },
-                  { id: 'forma_pago', label: '4. Forma de Pago' },
-                  { id: 'agendar', label: '5. Agendar Cita' },
-                  { id: 'seguimiento', label: '6. Seguimiento' },
-                  { id: 'campana', label: '7. Campaña' },
-                  { id: 'lead_repetido', label: '8. Lead Repetido' },
-                  { id: 'sin_respuesta', label: '9. Sin Respuesta' },
-                  { id: 'post_info', label: '10. Post-Info' },
-                  { id: 'reserva', label: '11. Reserva ($2.500)' },
-                ].map((item) => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {todasLasPlantillas.map((item) => (
                   <button
                     key={item.id}
-                    onClick={() => setTipoMensaje(item.id as TipoMensajeRapido)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+                    onClick={() => {
+                      setTipoMensaje(item.id);
+                      setModoEditor('cerrado');
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                       tipoMensaje === item.id
                         ? 'bg-[#25D366]/15 border-[#25D366] text-[#128C7E] shadow-sm'
                         : 'bg-neutral-50 border-neutral-200 text-[#415364] hover:bg-neutral-100'
@@ -905,9 +1140,137 @@ export default function ModalRespuestaRapida({
                     {item.label}
                   </button>
                 ))}
+
+                <button
+                  type="button"
+                  onClick={abrirCreadorNueva}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold border border-dashed border-[#964B36] text-[#964B36] bg-[#964B36]/5 hover:bg-[#964B36]/15 transition-all"
+                >
+                  + Nueva
+                </button>
+
+                <button
+                  type="button"
+                  onClick={abrirEditorActual}
+                  className="ml-auto px-3 py-1.5 rounded-xl text-[11px] font-bold border border-neutral-300 text-[#415364] bg-white hover:bg-neutral-100 transition-all"
+                  title="Editar y guardar esta plantilla como predeterminada"
+                >
+                  ✏️ Editar plantilla
+                </button>
+
+                {guardadoPlantillaOk && (
+                  <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full">
+                    ✓ Guardada
+                  </span>
+                )}
               </div>
 
-              {tipoMensaje === 'bienvenida_directa' && (
+              {/* PANEL INLINE DE EDICIÓN / CREACIÓN DE PLANTILLA */}
+              {modoEditor !== 'cerrado' && (
+                <div className="p-3.5 rounded-xl bg-[#F9F7F5] border border-[#964B36]/30 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#964B36]">
+                      {modoEditor === 'crear'
+                        ? 'Crear nueva plantilla preconfigurada'
+                        : `Editando plantilla: ${plantillaActiva.label}`}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <span className="text-[#415364]/70 font-semibold">Insertar:</span>
+                      {['{nombre}', '{asesor}', '{interes}'].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => insertarVariable(v)}
+                          className="px-2 py-0.5 rounded bg-white border border-neutral-300 font-mono font-bold text-[#21242E] hover:border-[#964B36]"
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#415364]/70 mb-1">
+                        Nombre del botón
+                      </label>
+                      <input
+                        type="text"
+                        value={formLabel}
+                        onChange={(e) => setFormLabel(e.target.value)}
+                        placeholder="Ej: 14. Invitación Oficina"
+                        className="w-full bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#21242E] outline-none focus:border-[#964B36]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#415364]/70 mb-1">
+                        Asunto del correo
+                      </label>
+                      <input
+                        type="text"
+                        value={formAsunto}
+                        onChange={(e) => setFormAsunto(e.target.value)}
+                        placeholder="Ej: Arienzo Living · Barbasquillo, Manta"
+                        className="w-full bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#21242E] outline-none focus:border-[#964B36]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#415364]/70 mb-1">
+                      Texto base de la plantilla (se guarda para futuros clientes)
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={formWhatsapp}
+                      onChange={(e) => setFormWhatsapp(e.target.value)}
+                      className="w-full bg-white border border-neutral-300 rounded-lg p-2.5 text-xs text-[#21242E] leading-relaxed outline-none focus:border-[#964B36] resize-none"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-2">
+                      {modoEditor === 'editar' && !plantillaActiva.esPersonalizada && tieneOverrideActivo && (
+                        <button
+                          type="button"
+                          onClick={restaurarPlantillaOriginal}
+                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold text-[#415364] border border-neutral-300 bg-white hover:bg-neutral-100"
+                        >
+                          Restaurar original
+                        </button>
+                      )}
+                      {modoEditor === 'editar' && plantillaActiva.esPersonalizada && (
+                        <button
+                          type="button"
+                          onClick={eliminarPlantillaPersonalizada}
+                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold text-red-700 border border-red-200 bg-red-50 hover:bg-red-100"
+                        >
+                          Eliminar plantilla
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setModoEditor('cerrado')}
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-bold text-[#415364] border border-neutral-300 bg-white hover:bg-neutral-100"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={guardarCambiosPlantilla}
+                        className="px-4 py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#964B36] hover:bg-[#7d3e2c] shadow-sm"
+                      >
+                        {modoEditor === 'crear' ? 'Crear y Guardar' : 'Guardar cambios'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {tipoMensaje === 'bienvenida_directa' && modoEditor === 'cerrado' && (
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-neutral-100">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[#964B36]">
                     Interés del lead:
