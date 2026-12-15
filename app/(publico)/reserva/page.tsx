@@ -186,25 +186,10 @@ export default function ReservaExpressPage() {
     }
   };
 
-  const registrarAccionInicial = async (sid: string, accion: string, detalleAdicional?: string) => {
-    try {
-      const { error } = await supabase.from('tracking_inventario').insert([{
-        session_id: sid,
-        accion: accion,
-        detalle: detalleAdicional || null,
-        metadata: { url: window.location.href }
-      }]);
-      if (error) console.error('❌ Supabase bloqueó la acción inicial:', error);
-    } catch (error) {
-      console.error('Error de conexión:', error);
-    }
-  };
-
   useEffect(() => {
     const id = localStorage.getItem('arienzo_session_id') || `sess_${Math.random().toString(36).substring(2, 11)}`;
     localStorage.setItem('arienzo_session_id', id);
     setSessionId(id);
-    registrarAccionInicial(id, 'VISITA_LANDING', 'Ingresó al Inventario VIP');
   }, []);
 
   useEffect(() => {
@@ -219,8 +204,9 @@ export default function ReservaExpressPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [planoUrlActivo, vistaActiva, mostrarFavoritos, unidadSeleccionada]);
 
-  const registrarAccion = async (accion: string, idUnidad?: string, detalleAdicional?: string) => {
-    const correoActivo = formData.email || emailAcceso || null;
+  const registrarAccion = async (accion: string, idUnidad?: string, detalleAdicional?: string, correoOverride?: string) => {
+    const correoActivo = correoOverride || formData.email || emailAcceso || null;
+    if (!correoActivo) return;
     const sid = sessionId || localStorage.getItem('arienzo_session_id') || 'sess_init';
     try {
       const { error } = await supabase.from('tracking_inventario').insert([{
@@ -385,14 +371,12 @@ export default function ReservaExpressPage() {
       if (error || !data) {
         setErrorAcceso('Este correo no cuenta con una invitación activa.');
         setCargandoAcceso(false);
-        registrarAccion('INTENTO_FALLIDO_ACCESO', undefined, `Correo no autorizado: ${correoLimpio}`);
         return;
       }
       const ahora = new Date();
       if (ahora > new Date(data.expira_en)) {
         setErrorAcceso('Tu invitación ha expirado.');
         setCargandoAcceso(false);
-        registrarAccion('INTENTO_FALLIDO_ACCESO', undefined, `Pase caducado: ${correoLimpio}`);
         return;
       }
 
@@ -401,7 +385,7 @@ export default function ReservaExpressPage() {
       setPaso('filtro');
 
       notificarIngresoSilencioso(correoLimpio);
-      registrarAccion('INGRESO_EXITOSO_INVENTARIO', undefined, `Logueado exitosamente como: ${correoLimpio}`);
+      registrarAccion('INGRESO_EXITOSO_INVENTARIO', undefined, `Ingresó al inventario como: ${correoLimpio}`, correoLimpio);
     } catch (err) {
       setErrorAcceso('Ocurrió un error al verificar.');
     }
