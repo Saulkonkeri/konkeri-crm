@@ -269,22 +269,22 @@ export default function ArienzoLandingPremium() {
     const campanaDinamica = formData.modeloCotizado || qrSourceGuardado || 'Tráfico Web General';
 
     try {
-      const { error: errorUpsert } = await supabase.from('clientes').upsert([{
-        nombres: formData.nombres,
-        telefono: formData.telefono,
-        email: correoLimpio,
-        ciudad_residencia: formData.ciudad,
-        tipo: 'prospecto',
-        origen_captacion: origenDinamico,
-        campana: campanaDinamica,
-        estado: 'Interesado',
-        temperatura: '☀️ Tibio',
-        estado_acceso: 'pendiente',
-        created_at: new Date().toISOString()
-      }], { onConflict: 'email' }); 
+      const res = await fetch('/api/registrar-lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombres: formData.nombres,
+          telefono: formData.telefono,
+          email: correoLimpio,
+          ciudad: formData.ciudad,
+          origen_captacion: origenDinamico,
+          campana: campanaDinamica,
+          estado_acceso: 'pendiente',
+        }),
+      });
 
-      if (errorUpsert) {
-        console.error("Error al insertar Lead VIP:", errorUpsert);
+      if (!res.ok) {
+        console.error("Error al insertar Lead VIP:", await res.text());
         alert("Hubo un problema al registrar tus datos en la base. Inténtalo de nuevo.");
         setCargando(false);
         return;
@@ -322,22 +322,22 @@ export default function ArienzoLandingPremium() {
     const campanaDinamica = qrSourceGuardado || 'Tráfico Web General';
 
     try {
-      const { error: errorUpsert } = await supabase.from('clientes').upsert([{
-        nombres: formInferior.nombres,
-        telefono: formInferior.telefono,
-        email: correoLimpio,
-        ciudad_residencia: formInferior.ciudad,
-        tipo: 'prospecto',
-        origen_captacion: origenDinamico,
-        campana: campanaDinamica,
-        estado: 'Interesado',
-        temperatura: '☀️ Tibio',
-        estado_acceso: 'pendiente',
-        created_at: new Date().toISOString()
-      }], { onConflict: 'email' });
+      const res = await fetch('/api/registrar-lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombres: formInferior.nombres,
+          telefono: formInferior.telefono,
+          email: correoLimpio,
+          ciudad: formInferior.ciudad,
+          origen_captacion: origenDinamico,
+          campana: campanaDinamica,
+          estado_acceso: 'pendiente',
+        }),
+      });
 
-      if (errorUpsert) {
-        console.error("Error al insertar Lead Formulario Inferior:", errorUpsert);
+      if (!res.ok) {
+        console.error("Error al insertar Lead Formulario Inferior:", await res.text());
         alert("Hubo un problema al registrar tus datos en la base. Inténtalo de nuevo.");
         setCargandoInferior(false);
         return;
@@ -374,21 +374,21 @@ export default function ArienzoLandingPremium() {
     const qrSourceGuardado = typeof window !== 'undefined' ? sessionStorage.getItem('arienzo_qr_source') : null;
 
     try {
-      const { error: errorDescarga } = await supabase.from('clientes').upsert([{
-        nombres: formBrochure.nombres,
-        telefono: formBrochure.telefono,
-        email: correoLimpio,
-        ciudad_residencia: formBrochure.ciudad,
-        tipo: 'prospecto',
-        origen_captacion: qrSourceGuardado ? 'QR Valla Obra' : 'Landing - Descarga Brochure',
-        campana: qrSourceGuardado || 'Tráfico Web General',
-        estado: 'Interesado',
-        temperatura: '☀️ Tibio',
-        created_at: new Date().toISOString()
-      }], { onConflict: 'email' });
+      const res = await fetch('/api/registrar-lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombres: formBrochure.nombres,
+          telefono: formBrochure.telefono,
+          email: correoLimpio,
+          ciudad: formBrochure.ciudad,
+          origen_captacion: qrSourceGuardado ? 'QR Valla Obra' : 'Landing - Descarga Brochure',
+          campana: qrSourceGuardado || 'Tráfico Web General',
+        }),
+      });
 
-      if (errorDescarga) {
-        console.error("Error al descargar brochure:", errorDescarga);
+      if (!res.ok) {
+        console.error("Error al descargar brochure:", await res.text());
         alert("Hubo un problema al procesar tu descarga. Inténtalo de nuevo.");
         setCargando(false);
         return;
