@@ -875,7 +875,7 @@ export default function ModalRespuestaRapida({
 </html>`;
     }
 
-    // DISEÑO EDITORIAL ESPECIAL PARA PROMOCIÓN DE NAVIDAD
+    // DISEÑO EDITORIAL ESPECIAL PARA PROMOCIÓN DE NAVIDAD (CABECERA TERRACOTA)
     if (plantillaActiva.id === 'promo_navidad') {
       const enlaceWANavidad = `https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(
         `Hola ${primerNombreRemitente}, recibí el correo de la promoción navideña de Arienzo Living (climatización integrada reservando con $2.500) y me gustaría conocer los departamentos disponibles.`
@@ -889,13 +889,13 @@ export default function ModalRespuestaRapida({
       <td align="center">
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; background-color:#ffffff; border-radius:14px; overflow:hidden; box-shadow:0 12px 32px rgba(33,36,46,0.10); border:1px solid #EAE3DC;">
           <tr>
-            <td align="center" style="background-color:#21242E; padding:28px 20px; border-bottom:3px solid #D1C292;">
+            <td align="center" style="background-color:#964B36; padding:28px 20px; border-bottom:3px solid #D1C292;">
               <img src="${LOGO_BLANCO}" alt="Arienzo Living" width="170" style="display:block; margin:0 auto;" />
-              <p style="margin:10px 0 0 0; font-size:10px; letter-spacing:2.4px; color:#E8D9AD; text-transform:uppercase; font-weight:bold;">Edición Especial de Navidad · Barbasquillo, Manta</p>
+              <p style="margin:10px 0 0 0; font-size:10px; letter-spacing:2.4px; color:#F3E6BE; text-transform:uppercase; font-weight:bold;">Edición Especial de Navidad · Barbasquillo, Manta</p>
             </td>
           </tr>
           <tr>
-            <td style="padding:0; background-color:#21242E;">
+            <td style="padding:0; background-color:#ffffff;">
               <img src="${ARTE_NAVIDAD_EMAIL}" alt="Promoción Navideña Arienzo Living" width="600" style="display:block; width:100%; max-width:600px; height:auto; border:0;" />
             </td>
           </tr>
