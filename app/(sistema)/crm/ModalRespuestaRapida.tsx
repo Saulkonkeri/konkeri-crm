@@ -472,7 +472,7 @@ export default function ModalRespuestaRapida({
         id: 'promo_navidad',
         label: '14. 🎄 Promo Navidad',
         whatsapp:
-          'Hola {nombre}, ¿cómo le va? Le saluda {asesor} de *Arienzo Living* en Barbasquillo, Manta.\n\n🎄 Esta Navidad, *ARIENZO LIVING* tiene un regalo especial para usted:\nReserva con *$2.500* y recibe un *sistema de climatización integrado en todo su departamento*.\n\n🎁 Promoción válida hasta el *25 de diciembre*.\n\n📲 Escríbame por aquí si desea revisar qué unidades siguen disponibles para aprovechar este beneficio.',
+          'Hola {nombre}, ¿cómo le va? Le saluda {asesor} de *Arienzo Living* en Barbasquillo, Manta.\n\n🎄 Esta Navidad, *ARIENZO LIVING* tiene un regalo especial para usted:\nEscoja su departamento ideal de *1, 2 o 3 dormitorios*, reserve con *$2.500* y reciba un *sistema de climatización integrado en todo su departamento*.\n\n🎁 Promoción válida únicamente hasta el *25 de diciembre*.\n\n📲 Escríbame por aquí para revisar qué unidades siguen disponibles y aprovechar este beneficio.',
         asunto: '🎄 Regalo de Navidad · Climatización integrada en tu departamento | Arienzo Living',
         tituloCorreo: 'Esta Navidad, Arienzo Living tiene un regalo especial para ti',
         botonTexto: 'Conocer unidades disponibles',
@@ -492,7 +492,6 @@ export default function ModalRespuestaRapida({
         label: ov.label,
         whatsapp: ov.whatsapp,
         asunto: ov.asunto,
-        // Al editar una plantilla, sincronizamos el correo con el texto editado
         cuerpoCorreo: undefined,
       };
     });
@@ -879,7 +878,7 @@ export default function ModalRespuestaRapida({
     // DISEÑO EDITORIAL ESPECIAL PARA PROMOCIÓN DE NAVIDAD
     if (plantillaActiva.id === 'promo_navidad') {
       const enlaceWANavidad = `https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(
-        `Hola ${primerNombreRemitente}, recibí el correo de la promoción navideña de Arienzo Living (climatización integrada reservando con $2.500) y me gustaría conocer las unidades disponibles.`
+        `Hola ${primerNombreRemitente}, recibí el correo de la promoción navideña de Arienzo Living (climatización integrada reservando con $2.500) y me gustaría conocer los departamentos disponibles.`
       )}`;
 
       return `<!DOCTYPE html>
@@ -906,10 +905,10 @@ export default function ModalRespuestaRapida({
               <h1 style="margin:0 0 18px 0; font-size:24px; line-height:1.25; color:#21242E;">Esta Navidad, Arienzo Living tiene un regalo especial para ti.</h1>
               <p style="margin:0 0 22px 0; color:#415364; font-size:15px; line-height:1.68;">
                 Estimado(a) <strong>${primerNombre}</strong>,<br/><br/>
-                Queremos cerrar el año con un beneficio único para quienes elijan ser parte de nuestra exclusiva colección de solo <strong>22 departamentos boutique</strong> en Barbasquillo, Manta.
+                Queremos cerrar el año invitándote a elegir tu <strong>departamento ideal</strong> en nuestra exclusiva colección boutique de solo <strong>22 residencias</strong> en Barbasquillo, Manta —diseñada por <strong>Diez + Muller</strong>, con rooftop panorámico, piscina, gimnasio, área BBQ y entrada diferida durante los 26 meses de construcción.
               </p>
 
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FDFCFB; border:1px solid #D1C292; border-left:4px solid #964B36; border-radius:10px; margin-bottom:24px;">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FDFCFB; border:1px solid #D1C292; border-left:4px solid #964B36; border-radius:10px; margin-bottom:22px;">
                 <tr>
                   <td style="padding:20px 22px;">
                     <p style="margin:0 0 6px 0; font-size:11px; font-weight:bold; letter-spacing:1.6px; color:#964B36; text-transform:uppercase;">Beneficio Navideño</p>
@@ -923,8 +922,28 @@ export default function ModalRespuestaRapida({
                 </tr>
               </table>
 
+              <p style="margin:0 0 10px 0; font-size:11px; font-weight:bold; letter-spacing:1.8px; color:#21242E; text-transform:uppercase;">Escoge el formato ideal para vivir o invertir</p>
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:22px;">
+                <tr>
+                  <td width="32%" align="center" style="background-color:#F9F7F5; border:1px solid #EAE3DC; border-radius:10px; padding:14px 8px;">
+                    <p style="margin:0; font-size:16px; font-weight:bold; color:#964B36;">1 Dorm.</p>
+                    <p style="margin:4px 0 0 0; font-size:12px; color:#415364;">Desde 69 m²</p>
+                  </td>
+                  <td width="2%"></td>
+                  <td width="32%" align="center" style="background-color:#F9F7F5; border:1px solid #EAE3DC; border-radius:10px; padding:14px 8px;">
+                    <p style="margin:0; font-size:16px; font-weight:bold; color:#964B36;">2 Dorms.</p>
+                    <p style="margin:4px 0 0 0; font-size:12px; color:#415364;">Desde 100 m²</p>
+                  </td>
+                  <td width="2%"></td>
+                  <td width="32%" align="center" style="background-color:#F9F7F5; border:1px solid #EAE3DC; border-radius:10px; padding:14px 8px;">
+                    <p style="margin:0; font-size:16px; font-weight:bold; color:#964B36;">3 Dorms.</p>
+                    <p style="margin:4px 0 0 0; font-size:12px; color:#415364;">Desde 150 m²</p>
+                  </td>
+                </tr>
+              </table>
+
               <p style="margin:0; color:#415364; font-size:14px; line-height:1.65;">
-                Escríbenos directamente para conocer las tipologías de 1, 2 y 3 dormitorios disponibles en este momento y asegurar tu unidad antes del cierre de la promoción.
+                Todos los departamentos cuentan con terraza privada, lavandería, parqueo y bodega. Escríbenos para revisar qué pisos siguen disponibles y asegurar tu unidad antes del cierre de la promoción.
               </p>
             </td>
           </tr>
@@ -1203,22 +1222,30 @@ export default function ModalRespuestaRapida({
           {modo === 'mensajes' ? (
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                {todasLasPlantillas.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setTipoMensaje(item.id);
-                      setModoEditor('cerrado');
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                      tipoMensaje === item.id
-                        ? 'bg-[#25D366]/15 border-[#25D366] text-[#128C7E] shadow-sm'
-                        : 'bg-neutral-50 border-neutral-200 text-[#415364] hover:bg-neutral-100'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                {todasLasPlantillas.map((item) => {
+                  const esPromoNavidad = item.id === 'promo_navidad';
+                  const activa = tipoMensaje === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        setTipoMensaje(item.id);
+                        setModoEditor('cerrado');
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                        esPromoNavidad
+                          ? activa
+                            ? 'bg-[#964B36] border-[#964B36] text-white shadow-sm'
+                            : 'bg-[#FDF6EE] border-[#D1C292] text-[#964B36] hover:bg-[#964B36]/10'
+                          : activa
+                            ? 'bg-[#25D366]/15 border-[#25D366] text-[#128C7E] shadow-sm'
+                            : 'bg-neutral-50 border-neutral-200 text-[#415364] hover:bg-neutral-100'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
 
                 <button
                   type="button"
