@@ -124,6 +124,8 @@ const MODELOS_ARIENZO: ModeloArienzoCRM[] = [
 const CALENDLY_URL = 'https://calendly.com/saul-intriago/asesoria-inmobiliaria';
 const WHATSAPP_ARIENZO = '593959520325';
 const LOGO_BLANCO = 'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-blanco.svg';
+const ARTE_NAVIDAD_EMAIL =
+  'https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/documentos-publicos/arte%20navidad%20promo%20para%20email.jpg';
 
 type TipoListaPrecio = 'lista1' | 'lista0';
 
@@ -310,7 +312,7 @@ export default function ModalRespuestaRapida({
     setAlmacenPlantillas(leerAlmacenPlantillas());
   }, []);
 
-  // Plantillas base por defecto (13)
+  // Plantillas base por defecto (14)
   const plantillasBase: PlantillaMensaje[] = useMemo(
     () => [
       {
@@ -464,6 +466,16 @@ export default function ModalRespuestaRapida({
         cuerpoCorreo:
           'Estimado(a) {nombre},<br/><br/>Para mostrarle justo las opciones de <strong>Arienzo Living</strong> que mejor encajan con usted, cuénteme si lo está evaluando para vivir, vacacionar o como inversión en Manta.<br/><br/>Según eso le indico qué unidades siguen disponibles y cómo funciona el plan de pagos.',
         botonTexto: 'Conversar por WhatsApp',
+        botonTipo: 'wa',
+      },
+      {
+        id: 'promo_navidad',
+        label: '14. 🎄 Promo Navidad',
+        whatsapp:
+          'Hola {nombre}, ¿cómo le va? Le saluda {asesor} de *Arienzo Living* en Barbasquillo, Manta.\n\n🎄 Esta Navidad, *ARIENZO LIVING* tiene un regalo especial para usted:\nReserva con *$2.500* y recibe un *sistema de climatización integrado en todo su departamento*.\n\n🎁 Promoción válida hasta el *25 de diciembre*.\n\n📲 Escríbame por aquí si desea revisar qué unidades siguen disponibles para aprovechar este beneficio.',
+        asunto: '🎄 Regalo de Navidad · Climatización integrada en tu departamento | Arienzo Living',
+        tituloCorreo: 'Esta Navidad, Arienzo Living tiene un regalo especial para ti',
+        botonTexto: 'Conocer unidades disponibles',
         botonTipo: 'wa',
       },
     ],
@@ -864,6 +876,73 @@ export default function ModalRespuestaRapida({
 </html>`;
     }
 
+    // DISEÑO EDITORIAL ESPECIAL PARA PROMOCIÓN DE NAVIDAD
+    if (plantillaActiva.id === 'promo_navidad') {
+      const enlaceWANavidad = `https://wa.me/${WHATSAPP_ARIENZO}?text=${encodeURIComponent(
+        `Hola ${primerNombreRemitente}, recibí el correo de la promoción navideña de Arienzo Living (climatización integrada reservando con $2.500) y me gustaría conocer las unidades disponibles.`
+      )}`;
+
+      return `<!DOCTYPE html>
+<html>
+<body style="margin:0; padding:0; background-color:#F9F7F5; font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F9F7F5; padding:24px 10px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; background-color:#ffffff; border-radius:14px; overflow:hidden; box-shadow:0 12px 32px rgba(33,36,46,0.10); border:1px solid #EAE3DC;">
+          <tr>
+            <td align="center" style="background-color:#21242E; padding:28px 20px; border-bottom:3px solid #D1C292;">
+              <img src="${LOGO_BLANCO}" alt="Arienzo Living" width="170" style="display:block; margin:0 auto;" />
+              <p style="margin:10px 0 0 0; font-size:10px; letter-spacing:2.4px; color:#E8D9AD; text-transform:uppercase; font-weight:bold;">Edición Especial de Navidad · Barbasquillo, Manta</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0; background-color:#21242E;">
+              <img src="${ARTE_NAVIDAD_EMAIL}" alt="Promoción Navideña Arienzo Living" width="600" style="display:block; width:100%; max-width:600px; height:auto; border:0;" />
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:34px 36px 18px 36px; color:#21242E;">
+              <p style="margin:0 0 8px 0; font-size:11px; font-weight:bold; letter-spacing:2px; color:#964B36; text-transform:uppercase;">🎄 Regalo Exclusivo de Temporada</p>
+              <h1 style="margin:0 0 18px 0; font-size:24px; line-height:1.25; color:#21242E;">Esta Navidad, Arienzo Living tiene un regalo especial para ti.</h1>
+              <p style="margin:0 0 22px 0; color:#415364; font-size:15px; line-height:1.68;">
+                Estimado(a) <strong>${primerNombre}</strong>,<br/><br/>
+                Queremos cerrar el año con un beneficio único para quienes elijan ser parte de nuestra exclusiva colección de solo <strong>22 departamentos boutique</strong> en Barbasquillo, Manta.
+              </p>
+
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FDFCFB; border:1px solid #D1C292; border-left:4px solid #964B36; border-radius:10px; margin-bottom:24px;">
+                <tr>
+                  <td style="padding:20px 22px;">
+                    <p style="margin:0 0 6px 0; font-size:11px; font-weight:bold; letter-spacing:1.6px; color:#964B36; text-transform:uppercase;">Beneficio Navideño</p>
+                    <p style="margin:0 0 12px 0; font-size:16px; line-height:1.5; color:#21242E;">
+                      Reserva con <strong style="color:#964B36;">$2.500</strong> y recibe un <strong>sistema de climatización integrado en todo tu departamento</strong>.
+                    </p>
+                    <p style="margin:0; font-size:13px; color:#415364; font-weight:bold;">
+                      🎁 Promoción válida únicamente hasta el 25 de diciembre.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0; color:#415364; font-size:14px; line-height:1.65;">
+                Escríbenos directamente para conocer las tipologías de 1, 2 y 3 dormitorios disponibles en este momento y asegurar tu unidad antes del cierre de la promoción.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:16px 36px 34px 36px;">
+              <a href="${enlaceWANavidad}" style="display:inline-block; background-color:#964B36; color:#ffffff; text-decoration:none; padding:14px 28px; border-radius:30px; font-size:12px; font-weight:bold; text-transform:uppercase; letter-spacing:1.2px; margin:5px;">📲 Escribir por WhatsApp</a>
+              <a href="${CALENDLY_URL}" style="display:inline-block; background-color:#21242E; color:#E8D9AD; text-decoration:none; padding:14px 24px; border-radius:30px; font-size:12px; font-weight:bold; text-transform:uppercase; letter-spacing:1.2px; margin:5px;">Agendar 15 min</a>
+            </td>
+          </tr>
+          ${firmaHTML}
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+    }
+
     const vars = {
       nombre: primerNombre,
       asesor: primerNombreRemitente,
@@ -1198,7 +1277,7 @@ export default function ModalRespuestaRapida({
                         type="text"
                         value={formLabel}
                         onChange={(e) => setFormLabel(e.target.value)}
-                        placeholder="Ej: 14. Invitación Oficina"
+                        placeholder="Ej: 15. Invitación Oficina"
                         className="w-full bg-white border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#21242E] outline-none focus:border-[#964B36]"
                       />
                     </div>
@@ -1519,7 +1598,12 @@ export default function ModalRespuestaRapida({
             <div className="flex items-center justify-between gap-2 bg-white px-3.5 py-2.5 rounded-xl border border-neutral-200">
               <div className="flex-1 min-w-0">
                 <span className="block text-[9px] font-bold uppercase tracking-wider text-[#964B36]">
-                  Asunto del correo {modo === 'cotizacion' ? '(Incluye Plano del Modelo)' : '(Sin PDF ni Planos)'}
+                  Asunto del correo{' '}
+                  {modo === 'cotizacion'
+                    ? '(Incluye Plano del Modelo)'
+                    : plantillaActiva.id === 'promo_navidad'
+                      ? '(Incluye Arte Navideño)'
+                      : '(Sin PDF ni Planos)'}
                 </span>
                 <input
                   type="text"
