@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     const { data, error } = await supabaseAdmin
       .from('accesos_inventario')
       .select('expira_en')
-      .eq('email', email)
+      .ilike('email', email)
       .order('expira_en', { ascending: false })
       .limit(1)
       .maybeSingle();

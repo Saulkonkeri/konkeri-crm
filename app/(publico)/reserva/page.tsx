@@ -160,7 +160,6 @@ export default function ReservaExpressPage() {
   const [vistaActiva, setVistaActiva] = useState<string | null>(null);
   const [planoUrlActivo, setPlanoUrlActivo] = useState<string | null>(null);
 
-  // FAVORITOS EN SESIÓN (Persistidos por correo en localStorage)
   const [favoritos, setFavoritos] = useState<string[]>([]);
   const [mostrarFavoritos, setMostrarFavoritos] = useState(false);
 
@@ -301,7 +300,6 @@ export default function ReservaExpressPage() {
     return traducirTipologia(tipoUnidad) === filtro;
   };
 
-  // Metraje mínimo calculado en vivo desde el inventario real para cada tipología
   const metrajesMinimos = useMemo(() => {
     const calcularMin = (tipo: string, defecto: number) => {
       const unidadesTipo = inventario.filter(u => coincideFiltro(u.tipo, tipo) && Number(u.area) > 0);
@@ -472,7 +470,7 @@ export default function ReservaExpressPage() {
         esModoPantallaCompleta ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
       } bg-[#F4F1EC] font-sans antialiased relative text-[#21242E] flex flex-col items-center`}
     >
-      {/* HEADER (COMPACTO CON BOTÓN ATRÁS Y ACCESO A FAVORITOS) */}
+      {/* HEADER */}
       {paso !== 'acceso' && (
         <header className="bg-white/95 backdrop-blur-md border-b border-[#E5DED4] w-full px-3 sm:px-6 py-2.5 md:py-3.5 shrink-0 z-40 shadow-sm">
           <div className="max-w-5xl mx-auto grid grid-cols-3 items-center">
@@ -527,7 +525,7 @@ export default function ReservaExpressPage() {
         </header>
       )}
 
-      {/* PASO 1: ACCESO VIP INMERSIVO CON RENDER DE FONDO */}
+      {/* PASO 1: ACCESO VIP */}
       {paso === 'acceso' && (
         <div className="relative min-h-[100dvh] w-full flex flex-col items-center justify-center p-5 overflow-hidden bg-[#21242E]">
           <img
@@ -598,7 +596,7 @@ export default function ReservaExpressPage() {
               : 'w-full max-w-4xl px-4 sm:px-6 py-8 md:py-12 flex flex-col items-center justify-center flex-1'
           }
         >
-          {/* PASO 2: SELECCIÓN DE TIPOLOGÍA CON METRAJES REALES */}
+          {/* PASO 2: SELECCIÓN DE TIPOLOGÍA */}
           {paso === 'filtro' && (
             <div className="w-full max-w-3xl mx-auto text-center space-y-7 md:space-y-10 animate-in zoom-in-95 duration-500">
               <div className="space-y-3">
@@ -669,10 +667,9 @@ export default function ReservaExpressPage() {
             </div>
           )}
 
-          {/* PASO 3: MAQUETA EN UNA SOLA PANTALLA (CERO SCROLL EN MÓVIL Y DESKTOP) */}
+          {/* PASO 3: MAQUETA EN UNA SOLA PANTALLA */}
           {paso === 'mapa' && (
             <>
-              {/* FRANJA PANORÁMICA COMPACTA CON RENDER Y CONTADOR */}
               <div className="relative w-full shrink-0 rounded-2xl overflow-hidden shadow-md border border-[#D1C292]/35 bg-[#21242E]">
                 <img
                   src={RENDER_FRONTAL}
@@ -692,7 +689,6 @@ export default function ReservaExpressPage() {
                     </p>
                   </div>
 
-                  {/* LEYENDA COMPACTA */}
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-4 bg-black/35 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 shrink-0">
                     <div className="flex items-center gap-1.5">
                       <span className="w-3.5 h-3.5 bg-white border-2 border-[#964B36] rounded-sm" />
@@ -713,9 +709,7 @@ export default function ReservaExpressPage() {
                 </div>
               </div>
 
-              {/* MAQUETA OSCURA DEL EDIFICIO (ADAPTA SU ALTURA AL 100% RESTANTE DE LA PANTALLA) */}
               <div className="flex-1 min-h-0 bg-[#21242E] p-2.5 sm:p-4 md:p-5 rounded-2xl md:rounded-3xl border-2 border-[#D1C292]/35 shadow-2xl w-full flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
-
                 {/* ROOFTOP */}
                 <div className="flex items-stretch gap-1.5 md:gap-2.5 shrink-0">
                   <div className="w-8 sm:w-16 md:w-20 shrink-0 text-[10px] sm:text-xs font-bold text-[#E8D9AD]/75 uppercase tracking-wider flex items-center justify-end pr-1">
@@ -780,7 +774,7 @@ export default function ReservaExpressPage() {
                   </div>
                 </div>
 
-                {/* LOS 5 PISOS (SE REPARTEN EL ESPACIO RESTANTE SIN SCROLL) */}
+                {/* LOS 5 PISOS */}
                 <div className="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2">
                   {PISOS_EDIFICIO.map((piso) => {
                     const esPisoDe4Departamentos = piso === 6 || piso === 5 || piso === 2;
@@ -826,7 +820,6 @@ export default function ReservaExpressPage() {
                                 }}
                                 className={`relative w-full h-full flex flex-col items-center justify-center px-1 rounded-xl transition-all duration-150 overflow-hidden select-none touch-manipulation ${botonEstilo}`}
                               >
-                                {/* INSIGNIA DE FAVORITO EN LA FACHADA */}
                                 {!desactivado && esFavorito && (
                                   <span
                                     className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#964B36] text-[#E8D9AD] flex items-center justify-center shadow-sm"
@@ -875,12 +868,11 @@ export default function ReservaExpressPage() {
                     </span>
                   </div>
                 </div>
-
               </div>
             </>
           )}
 
-          {/* MODAL MIS FAVORITOS (COMPARADOR RÁPIDO) */}
+          {/* MODAL MIS FAVORITOS */}
           {mostrarFavoritos && (
             <div
               className="fixed inset-0 bg-[#21242E]/80 z-[55] flex items-center justify-center p-4 sm:p-6 backdrop-blur-sm animate-in fade-in"
@@ -1115,7 +1107,6 @@ export default function ReservaExpressPage() {
                       </div>
                     </div>
 
-                    {/* 3 ACCIONES RÁPIDAS: PLANO · VISTA · FAVORITO */}
                     <div className="grid grid-cols-3 gap-2.5 pt-1">
                       <button
                         onClick={() => {
