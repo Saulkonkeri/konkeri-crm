@@ -62,9 +62,25 @@ type ItemFeed = {
 };
 
 // ==========================================
-// 2. DICCIONARIO DE SEPARACIÓN WEB VS VIP
+// 2. DICCIONARIOS ESTRICTOS POR MÓDULO
 // ==========================================
-const ACCIONES_SOLO_LANDING = [
+
+// Solo acciones de alto valor comercial para el Feed en Vivo (además de NUEVO_LEAD desde tabla clientes)
+const ACCIONES_FEED_VIVO = [
+  'RESERVA_COMPLETADA',
+  'INGRESO_EXITOSO_INVENTARIO',
+  'DESCARGA_BROCHURE',
+  'ABRIO_CALENDLY',
+  'CLIC_WHATSAPP',
+  'CLIC_WHATSAPP_PLANO',
+  'CLIC_WHATSAPP_FLOTANTE',
+  'CLIC_WHATSAPP_FOOTER',
+  'CLIC_WHATSAPP_FAVORITOS',
+  'CLIC_WHATSAPP_NOTIFICAR_RESERVA',
+];
+
+// Todas las interacciones que ocurren en la Landing Pública y Valla QR
+const ACCIONES_LANDING_PUBLICA = [
   'VISITA_LANDING',
   'SCROLL_50',
   'SCROLL_90',
@@ -76,17 +92,41 @@ const ACCIONES_SOLO_LANDING = [
   'DESCARGA_BROCHURE',
   'SOLICITUD_ACCESO_VIP',
   'VISITA_CAPTURA',
-  'CLIC_INSTAGRAM'
-];
-
-const ACCIONES_LANDING_PUBLICA = [
-  ...ACCIONES_SOLO_LANDING,
+  'CLIC_INSTAGRAM',
+  'CLIC_FACEBOOK',
   'CLIC_DISPONIBILIDAD',
   'VIO_PLANO',
   'INICIO_COTIZACION',
-  'CLIC_WHATSAPP',
-  'CLIC_WHATSAPP_PLANO'
+  'CLIC_WHATSAPP_PLANO',
+  'CLIC_WHATSAPP_FLOTANTE',
+  'CLIC_WHATSAPP_FOOTER',
 ];
+
+// Lista cerrada: SOLO acciones que ocurren dentro del Inventario Digital VIP
+const ACCIONES_SOLO_INVENTARIO = [
+  'INGRESO_EXITOSO_INVENTARIO',
+  'INTENTO_FALLIDO_ACCESO',
+  'USO_FILTRO',
+  'ABRIO_UNIDAD',
+  'VIO_PLANO_INTERNO',
+  'VIO_IMAGEN_VISTA',
+  'VIO_VISTA_GENERAL',
+  'MARCO_FAVORITO',
+  'QUITO_FAVORITO',
+  'ABRIO_FAVORITOS',
+  'ABRIO_FORMULARIO_RESERVA',
+  'RESERVA_COMPLETADA',
+  'CLIC_WHATSAPP_FAVORITOS',
+  'CLIC_WHATSAPP_NOTIFICAR_RESERVA',
+];
+
+const esEventoDeInventarioDigital = (row: any) => {
+  if (!row?.accion) return false;
+  if (ACCIONES_SOLO_INVENTARIO.includes(row.accion)) return true;
+  if (row.accion === 'CLIC_WHATSAPP' && Boolean(row.unidad_id)) return true;
+  if (row.accion.includes('DENEGADO') || row.accion.includes('RECHAZADO')) return true;
+  return false;
+};
 
 // ==========================================
 // 3. FUNCIONES AUXILIARES PURAS
@@ -125,6 +165,7 @@ const esEventoQR = (ev: { metadata?: any; detalle?: string }) => {
 
 const obtenerIconoFeed = (accion: string) => {
   if (accion === 'ESCANEO_QR') return { icon: '📍', color: 'bg-amber-50 text-amber-800 border-amber-300' };
+  if (accion.includes('RESERVA')) return { icon: '🏆', color: 'bg-emerald-50 text-emerald-800 border-emerald-300' };
   if (accion.includes('LEAD') || accion.includes('REGISTRO')) return { icon: '🟢', color: 'bg-green-50 text-green-700 border-green-200' };
   if (accion.includes('BROCHURE')) return { icon: '📄', color: 'bg-blue-50 text-blue-700 border-blue-200' };
   if (accion.includes('WHATSAPP')) return { icon: '📱', color: 'bg-[#25D366]/10 text-[#1DA851] border-[#25D366]/30' };
@@ -195,33 +236,36 @@ export default function RadarCentral() {
   };
 
   // ==========================================
-  // LÓGICA PESTAÑA 1: FEED EN VIVO (CON ESCANEOS QR)
+  // LÓGICA PESTAÑA 1: FEED EN VIVO (SOLO LEADS Y CONVERSIONES CLAVE)
   // ==========================================
   const cargarFeedEnVivo = async () => {
     setCargandoFeed(true);
     try {
-      const { data: trackDataRaw } = await supabase.from('tracking_inventario')
+      const { data: trackDataRaw } = await supabase
+        .from('tracking_inventario')
         .select('*')
-        .not('accion', 'in', '("SCROLL_50", "SCROLL_90")')
+        .in('accion', ACCIONES_FEED_VIVO)
         .order('created_at', { ascending: false })
-        .limit(150);
+        .limit(100);
 
-      // Oculta visitas normales de landing, pero MUESTRA los escaneos físicos de QR
-      const trackData = (trackDataRaw || []).filter(t => {
-        if (t.accion !== 'VISITA_LANDING') return true;
-        return esEventoQR(t);
-      });
+      const trackData = trackDataRaw || [];
 
-      const { data: clientData } = await supabase.from('clientes')
+      const { data: clientData } = await supabase
+        .from('clientes')
         .select('id, nombres, apellidos, telefono, email, origen_captacion, origen, campana, created_at')
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(60);
 
-      const emails = Array.from(new Set(trackData.map(t => t.email_cliente?.toLowerCase().trim()).filter(e => e && e.includes('@'))));
+      const emails = Array.from(
+        new Set(trackData.map(t => t.email_cliente?.toLowerCase().trim()).filter(e => e && e.includes('@')))
+      );
       let lookup: Record<string, { nombre: string; telefono: string; id: string }> = {};
 
       if (emails.length > 0) {
-        const { data: cData } = await supabase.from('clientes').select('id, email, nombres, apellidos, telefono').in('email', emails);
+        const { data: cData } = await supabase
+          .from('clientes')
+          .select('id, email, nombres, apellidos, telefono')
+          .in('email', emails);
         cData?.forEach(c => {
           lookup[c.email.toLowerCase().trim()] = {
             nombre: `${c.nombres} ${c.apellidos || ''}`.trim(),
@@ -254,11 +298,12 @@ export default function RadarCentral() {
         const info = emailNorm ? lookup[emailNorm] : null;
         const isAnon = !t.email_cliente || t.email_cliente === 'Anónimo';
         const qrDetectado = esEventoQR(t);
-        const accionMostrar = t.accion === 'VISITA_LANDING' && qrDetectado ? 'ESCANEO_QR' : t.accion;
 
-        // Si viene como "Nombre (0991234567)" desde el pop-up QR, separar nombre y teléfono
-        let nombreFinal = info ? info.nombre : (isAnon ? (qrDetectado ? 'Visitante QR Valla' : 'Visitante Anónimo') : t.email_cliente);
+        let nombreFinal = info
+          ? info.nombre
+          : (isAnon ? (qrDetectado ? 'Visitante QR Valla' : 'Visitante Web') : t.email_cliente);
         let telefonoFinal = info?.telefono || null;
+
         if (!info && !isAnon && t.email_cliente && !t.email_cliente.includes('@')) {
           const matchTel = t.email_cliente.match(/^(.+?)\s*\(([^)]+)\)$/);
           if (matchTel) {
@@ -270,7 +315,7 @@ export default function RadarCentral() {
         feedUnificado.push({
           id: `trk-${t.id}`,
           fecha: new Date(t.created_at),
-          accion: accionMostrar,
+          accion: t.accion,
           detalle: t.detalle,
           nombre: nombreFinal,
           email: t.email_cliente?.includes('@') ? t.email_cliente : null,
@@ -283,14 +328,13 @@ export default function RadarCentral() {
 
       feedUnificado.sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
 
-      // Evita duplicar "REGISTRO_COMPLETADO" cuando ya existe la tarjeta más completa de "NUEVO_LEAD" en el mismo minuto
-      const nombreBase = (n: string) => n.split('(')[0].trim().toLowerCase();
+      // Evita duplicar "DESCARGA_BROCHURE" cuando ya existe "NUEVO_LEAD" del mismo correo en el mismo minuto
       const feedFiltrado = feedUnificado.filter((item) => {
-        if (item.accion !== 'REGISTRO_COMPLETADO') return true;
+        if (item.accion !== 'DESCARGA_BROCHURE' || !item.email) return true;
         const yaExisteLead = feedUnificado.some(
           otro =>
             otro.accion === 'NUEVO_LEAD' &&
-            nombreBase(otro.nombre) === nombreBase(item.nombre) &&
+            otro.email?.toLowerCase() === item.email?.toLowerCase() &&
             Math.abs(otro.fecha.getTime() - item.fecha.getTime()) < 90000
         );
         return !yaExisteLead;
@@ -413,7 +457,7 @@ export default function RadarCentral() {
   };
 
   // ==========================================
-  // LÓGICA PESTAÑA 2: RADAR INVENTARIO
+  // LÓGICA PESTAÑA 2: RADAR INVENTARIO (ESTRICTO SOLO INVENTARIO DIGITAL)
   // ==========================================
   const generarAnalisisComercial = (sesion: SesionCliente) => {
     if (sesion.eventos.length === 0) return "Sin datos suficientes.";
@@ -428,13 +472,18 @@ export default function RadarCentral() {
 
     const filtros = sesion.eventos.filter(e => e.accion === 'USO_FILTRO');
     if (filtros.length > 0) {
-      const ultFiltro = filtros[0].detalle ? filtros[0].detalle.split('Buscó: ').join('') : '';
+      const ultFiltro = filtros[0].detalle ? filtros[0].detalle.replace('Buscó tipología: ', '').replace('Buscó: ', '') : '';
       analisis += `Mostró inclinación por la tipología de ${ultFiltro}. `;
     }
 
-    const cotizaciones = sesion.eventos.filter(e => e.accion === 'INICIO_COTIZACION' || e.accion.includes('COTIZ'));
-    if (cotizaciones.length > 0) {
-      analisis += `Simuló/inició cotización (${cotizaciones.length} ${cotizaciones.length === 1 ? 'vez' : 'veces'}). `;
+    const favoritos = sesion.eventos.filter(e => e.accion === 'MARCO_FAVORITO');
+    if (favoritos.length > 0) {
+      analisis += `Guardó ${favoritos.length} ${favoritos.length === 1 ? 'unidad' : 'unidades'} en favoritos. `;
+    }
+
+    const reservas = sesion.eventos.filter(e => e.accion === 'ABRIO_FORMULARIO_RESERVA' || e.accion === 'RESERVA_COMPLETADA');
+    if (reservas.length > 0) {
+      analisis += `Inició proceso de bloqueo/reserva web. `;
     }
 
     if (sesion.unidadesVistas.length === 1) analisis += `Se enfocó exclusivamente en la unidad ${sesion.unidadesVistas[0]}. `;
@@ -445,32 +494,22 @@ export default function RadarCentral() {
   const cargarRadar = async () => {
     setCargandoRadar(true);
     try {
-      const { data } = await supabase.from('tracking_inventario').select('*').order('created_at', { ascending: false }).limit(2500);
+      const { data } = await supabase
+        .from('tracking_inventario')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(2500);
+
       if (data) {
+        // Filtra ÚNICAMENTE eventos que pertenecen al Inventario Digital
+        const dataFiltrada = data.filter(esEventoDeInventarioDigital);
+
         const sessionToEmail: Record<string, string> = {};
-        const visitorToEmail: Record<string, string> = {};
-        data.forEach(row => {
+        dataFiltrada.forEach(row => {
           const em = (row.email_cliente || '').toLowerCase().trim();
-          if (em && em.includes('@')) {
-            if (row.session_id) sessionToEmail[row.session_id] = em;
-            if (row.visitor_id) visitorToEmail[row.visitor_id] = em;
+          if (em && em.includes('@') && row.session_id) {
+            sessionToEmail[row.session_id] = em;
           }
-        });
-
-        const dataFiltrada = data.filter(row => {
-          if (ACCIONES_SOLO_LANDING.includes(row.accion)) return false;
-          const emDirecto = (row.email_cliente || '').toLowerCase().trim();
-          const emResuelto = (emDirecto && emDirecto.includes('@'))
-            ? emDirecto
-            : (row.session_id && sessionToEmail[row.session_id]) || (row.visitor_id && visitorToEmail[row.visitor_id]) || '';
-
-          const esEventoInventarioExplicito =
-            row.accion.includes('INVENTARIO') ||
-            row.accion.includes('VIP') ||
-            row.accion === 'USO_FILTRO' ||
-            Boolean(row.unidad_id);
-
-          return Boolean(emResuelto) || esEventoInventarioExplicito;
         });
 
         const datosCronologicos = [...dataFiltrada].reverse();
@@ -481,12 +520,13 @@ export default function RadarCentral() {
           const emDirecto = (row.email_cliente || '').toLowerCase().trim();
           const email = (emDirecto && emDirecto.includes('@'))
             ? emDirecto
-            : (row.session_id && sessionToEmail[row.session_id]) || (row.visitor_id && visitorToEmail[row.visitor_id]) || row.email_cliente || 'Anónimo';
+            : (row.session_id && sessionToEmail[row.session_id]) || row.email_cliente || 'Anónimo';
 
           const fechaRow = new Date(row.created_at);
           const tiempoActual = fechaRow.getTime();
           const unidadDetectada = row.unidad_id || row.metadata?.unidad || row.metadata?.unidad_numero || null;
           const esDenegado =
+            row.accion === 'INTENTO_FALLIDO_ACCESO' ||
             row.accion.includes('DENEGADO') ||
             row.accion.includes('RECHAZADO') ||
             (row.detalle || '').toLowerCase().includes('no autorizado');
@@ -524,7 +564,11 @@ export default function RadarCentral() {
 
         const correosUnicos = Array.from(new Set(sesionesList.map(s => s.email).filter(e => e.includes('@'))));
         if (correosUnicos.length > 0) {
-          const { data: clientesData } = await supabase.from('clientes').select('id, email, nombres, apellidos').in('email', correosUnicos);
+          const { data: clientesData } = await supabase
+            .from('clientes')
+            .select('id, email, nombres, apellidos')
+            .in('email', correosUnicos);
+
           if (clientesData) {
             const mapaClientes: Record<string, { nombre: string; id: string }> = {};
             clientesData.forEach(c => {
@@ -553,12 +597,26 @@ export default function RadarCentral() {
   };
 
   // ==========================================
-  // LÓGICA PESTAÑA 3: ACTIVIDAD WEB (INCLUYE QR SIN CORREO)
+  // LÓGICA PESTAÑA 3: TRAZABILIDAD WEB (LANDING + VALLA QR)
   // ==========================================
   const PESOS_EVENTOS: Record<string, number> = {
-    'VISITA_LANDING': 1, 'SCROLL_50': 2, 'SCROLL_90': 3, 'VIO_ARQUITECTURA': 2, 'VIO_PLANO': 3,
-    'CLIC_INSTAGRAM': 2, 'ABRIO_FORMULARIO': 6, 'ABRIO_CALENDLY': 8, 'CLIC_WHATSAPP': 10,
-    'CLIC_WHATSAPP_PLANO': 10, 'DESCARGA_BROCHURE': 12, 'REGISTRO_COMPLETADO': 15, 'INICIO_COTIZACION': 10
+    'VISITA_LANDING': 1,
+    'SCROLL_50': 2,
+    'SCROLL_90': 3,
+    'VIO_ARQUITECTURA': 2,
+    'CLIC_DISPONIBILIDAD': 3,
+    'VIO_PLANO': 3,
+    'CLIC_INSTAGRAM': 2,
+    'CLIC_FACEBOOK': 2,
+    'ABRIO_FORMULARIO': 6,
+    'ABRIO_MODAL_BROCHURE': 6,
+    'ABRIO_CALENDLY': 8,
+    'CLIC_WHATSAPP_FLOTANTE': 10,
+    'CLIC_WHATSAPP_FOOTER': 10,
+    'CLIC_WHATSAPP_PLANO': 10,
+    'DESCARGA_BROCHURE': 12,
+    'REGISTRO_COMPLETADO': 15,
+    'INICIO_COTIZACION': 10,
   };
 
   const cargarActividadWeb = async () => {
@@ -569,7 +627,12 @@ export default function RadarCentral() {
       if (filtroTiempo === '30d') fechaLimite.setDate(fechaLimite.getDate() - 30);
       if (filtroTiempo === 'hoy') fechaLimite.setHours(0, 0, 0, 0);
 
-      const { data } = await supabase.from('tracking_inventario').select('*').gte('created_at', fechaLimite.toISOString()).order('created_at', { ascending: false }).limit(3000);
+      const { data } = await supabase
+        .from('tracking_inventario')
+        .select('*')
+        .gte('created_at', fechaLimite.toISOString())
+        .order('created_at', { ascending: false })
+        .limit(3000);
 
       if (data) {
         const dataFiltrada = data.filter(row => ACCIONES_LANDING_PUBLICA.includes(row.accion));
@@ -684,7 +747,9 @@ export default function RadarCentral() {
     const funnel = {
       visitas: eventosBase.filter(e => e.accion === 'VISITA_LANDING').length,
       scroll50: eventosBase.filter(e => e.accion === 'SCROLL_50').length,
-      intentosContacto: eventosBase.filter(e => ['ABRIO_FORMULARIO', 'ABRIO_CALENDLY', 'CLIC_WHATSAPP', 'CLIC_WHATSAPP_PLANO', 'INICIO_COTIZACION'].includes(e.accion)).length,
+      intentosContacto: eventosBase.filter(e =>
+        ['ABRIO_FORMULARIO', 'ABRIO_CALENDLY', 'CLIC_WHATSAPP_PLANO', 'CLIC_WHATSAPP_FLOTANTE', 'CLIC_WHATSAPP_FOOTER', 'INICIO_COTIZACION'].includes(e.accion)
+      ).length,
       registros: conversiones
     };
 
