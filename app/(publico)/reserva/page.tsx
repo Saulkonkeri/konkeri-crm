@@ -367,15 +367,16 @@ export default function ReservaExpressPage() {
     const correoLimpio = emailAcceso.trim().toLowerCase();
 
     try {
-      const { data, error } = await supabase.from('accesos_inventario').select('expira_en').eq('email', correoLimpio).single();
-      if (error || !data) {
-        setErrorAcceso('Este correo no cuenta con una invitación activa.');
-        setCargandoAcceso(false);
-        return;
-      }
-      const ahora = new Date();
-      if (ahora > new Date(data.expira_en)) {
-        setErrorAcceso('Tu invitación ha expirado.');
+      const res = await fetch('/api/verificar-acceso-inventario', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: correoLimpio }),
+      });
+
+      const resultado = await res.json();
+
+      if (!res.ok || !resultado.autorizado) {
+        setErrorAcceso(resultado.error || 'Este correo no cuenta con una invitación activa.');
         setCargandoAcceso(false);
         return;
       }
