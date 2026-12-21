@@ -9,9 +9,11 @@ export default function CobranzasPage() {
   const [clientes, setClientes] = useState<any[]>([]);
   const [cargando, setCargando] = useState(true);
 
-  // Selección y filtros
+  // Selección, filtros y simulación
+  const [filtroEstadoVenta, setFiltroEstadoVenta] = useState<'todas' | 'oficiales' | 'standby'>('todas');
   const [ventaSeleccionadaId, setVentaSeleccionadaId] = useState('');
   const [busquedaAuditoria, setBusquedaAuditoria] = useState('');
+  const [cuotasSimuladas, setCuotasSimuladas] = useState<string[]>([]);
 
   // Modal de Cobro / Edición de Recibo
   const [modalPago, setModalPago] = useState<{
@@ -36,13 +38,18 @@ export default function CobranzasPage() {
     cargarDatosGenerales();
   }, []);
 
+  // Limpiar simulación al cambiar de venta
+  useEffect(() => {
+    setCuotasSimuladas([]);
+  }, [ventaSeleccionadaId]);
+
   const cargarDatosGenerales = async () => {
     setCargando(true);
     try {
       const { data: vts } = await supabase
         .from('cotizaciones')
         .select('*')
-        .eq('estado', 'Venta - En Cierre')
+        .in('estado', ['Venta - En Cierre', 'Venta - Stand By'])
         .order('created_at', { ascending: false });
 
       const { data: clis } = await supabase.from('clientes').select('*');
@@ -56,8 +63,21 @@ export default function CobranzasPage() {
     }
   };
 
+  const ventasFiltradasSelector = useMemo(() => {
+    if (filtroEstadoVenta === 'oficiales') return ventas.filter(v => v.estado === 'Venta - En Cierre');
+    if (filtroEstadoVenta === 'standby') return ventas.filter(v => v.estado === 'Venta - Stand By');
+    return ventas;
+  }, [ventas, filtroEstadoVenta]);
+
+  const conteoEstados = useMemo(() => {
+    const oficiales = ventas.filter(v => v.estado === 'Venta - En Cierre').length;
+    const standby = ventas.filter(v => v.estado === 'Venta - Stand By').length;
+    return { todas: ventas.length, oficiales, standby };
+  }, [ventas]);
+
   const ventaActiva = ventas.find(v => v.id.toString() === ventaSeleccionadaId);
   const clienteActivo = ventaActiva ? clientes.find(c => c.id === ventaActiva.cliente_id) : null;
+  const esStandByActiva = ventaActiva?.estado === 'Venta - Stand By';
 
   const hoyIso = new Date().toISOString().split('T')[0];
 
@@ -73,22 +93,71 @@ export default function CobranzasPage() {
     return cuota.date < hoyIso;
   };
 
-  // Resumen financiero de la venta seleccionada
+  const toggleSimulacionCuota = (cuotaId: string) => {
+    setCuotasSimuladas(prev =>
+      prev.includes(cuotaId) ? prev.filter(id => id !== cuotaId) : [...prev, cuotaId]
+    );
+  };
+
+  const simularCuotasAtrasadas = () => {
+    if (!ventaActiva || !Array.isArray(ventaActiva.cronograma_pagos)) return;
+    const idsVencidas = ventaActiva.cronograma_pagos
+      .filter((c: any) => esCuotaVencida(c))
+      .map((c: any) => String(c.id));
+    setCuotasSimuladas(idsVencidas);
+  };
+
+  // Resumen financiero real + simulado de la venta seleccionada
   const resumenVentaActiva = useMemo(() => {
+    const totalNegocio = Number(ventaActiva?.precio_total || 0);
     if (!ventaActiva || !Array.isArray(ventaActiva.cronograma_pagos)) {
-      return { totalCobrado: 0, saldoPendiente: ventaActiva?.precio_total || 0, porcentaje: 0, vencidas: 0 };
+      return {
+        totalCobrado: 0,
+        saldoPendiente: totalNegocio,
+        porcentaje: 0,
+        vencidas: 0,
+        montoVencido: 0,
+        montoSimuladoExtra: 0,
+        totalConSimulacion: 0,
+        porcentajeConSimulacion: 0,
+        saldoConSimulacion: totalNegocio
+      };
     }
+
     const cronograma = ventaActiva.cronograma_pagos;
     const totalCobrado = cronograma
       .filter((c: any) => c.pagado === true)
       .reduce((acc: number, c: any) => acc + Number(c.datos_pago?.monto_cobrado ?? c.amount ?? 0), 0);
-    const totalNegocio = Number(ventaActiva.precio_total || 0);
-    const saldoPendiente = Math.max(0, totalNegocio - totalCobrado);
-    const porcentaje = totalNegocio > 0 ? Math.min(100, Math.round((totalCobrado / totalNegocio) * 100)) : 0;
-    const vencidas = cronograma.filter((c: any) => esCuotaVencida(c)).length;
 
-    return { totalCobrado, saldoPendiente, porcentaje, vencidas };
-  }, [ventaActiva]);
+    const saldoPendiente = Math.max(0, totalNegocio - totalCobrado);
+    const porcentaje = totalNegocio > 0 ? Math.min(100, Number(((totalCobrado / totalNegocio) * 100).toFixed(1))) : 0;
+
+    const cuotasVencidasList = cronograma.filter((c: any) => esCuotaVencida(c));
+    const vencidas = cuotasVencidasList.length;
+    const montoVencido = cuotasVencidasList.reduce((acc: number, c: any) => acc + Number(c.amount || 0), 0);
+
+    // Cálculo de simulación (solo cuotas pendientes marcadas con visto)
+    const montoSimuladoExtra = cronograma
+      .filter((c: any) => c.pagado !== true && cuotasSimuladas.includes(String(c.id)))
+      .reduce((acc: number, c: any) => acc + Number(c.amount || 0), 0);
+
+    const totalConSimulacion = totalCobrado + montoSimuladoExtra;
+    const porcentajeConSimulacion =
+      totalNegocio > 0 ? Math.min(100, Number(((totalConSimulacion / totalNegocio) * 100).toFixed(1))) : 0;
+    const saldoConSimulacion = Math.max(0, totalNegocio - totalConSimulacion);
+
+    return {
+      totalCobrado,
+      saldoPendiente,
+      porcentaje,
+      vencidas,
+      montoVencido,
+      montoSimuladoExtra,
+      totalConSimulacion,
+      porcentajeConSimulacion,
+      saldoConSimulacion
+    };
+  }, [ventaActiva, cuotasSimuladas]);
 
   // Lista global de todos los recibos
   const todosLosRecibos = useMemo(() => {
@@ -241,6 +310,7 @@ export default function CobranzasPage() {
         v.id === venta.id ? { ...v, cronograma_pagos: cronogramaActualizado } : v
       );
       setVentas(ventasActualizadas);
+      setCuotasSimuladas(prev => prev.filter(id => id !== String(cuota.id)));
 
       const ventaActualizada = { ...venta, cronograma_pagos: cronogramaActualizado };
       seleccionarReciboParaVer(ventaActualizada, cronogramaActualizado[index]);
@@ -378,19 +448,43 @@ export default function CobranzasPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in">
             {/* PANEL IZQUIERDO: SELECCIÓN Y RESUMEN */}
             <div className="space-y-6">
-              <div className="bg-white rounded-2xl border border-neutral-200/60 p-6 shadow-sm">
-                <label className="text-[10px] font-bold text-[#415364]/60 uppercase block mb-2">Seleccionar Venta a Cobrar</label>
+              <div className="bg-white rounded-2xl border border-neutral-200/60 p-6 shadow-sm space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-bold text-[#415364]/60 uppercase block">Seleccionar Venta</label>
+                  <div className="flex bg-neutral-100 p-0.5 rounded-lg text-[9px] font-bold">
+                    <button
+                      onClick={() => setFiltroEstadoVenta('todas')}
+                      className={`px-2 py-1 rounded-md transition-colors ${filtroEstadoVenta === 'todas' ? 'bg-[#21242E] text-white' : 'text-[#415364]/70'}`}
+                    >
+                      Todas ({conteoEstados.todas})
+                    </button>
+                    <button
+                      onClick={() => setFiltroEstadoVenta('oficiales')}
+                      className={`px-2 py-1 rounded-md transition-colors ${filtroEstadoVenta === 'oficiales' ? 'bg-[#ea0029] text-white' : 'text-[#415364]/70'}`}
+                    >
+                      Oficial ({conteoEstados.oficiales})
+                    </button>
+                    <button
+                      onClick={() => setFiltroEstadoVenta('standby')}
+                      className={`px-2 py-1 rounded-md transition-colors ${filtroEstadoVenta === 'standby' ? 'bg-amber-500 text-white' : 'text-amber-700'}`}
+                    >
+                      Stand By ({conteoEstados.standby})
+                    </button>
+                  </div>
+                </div>
+
                 <select
                   value={ventaSeleccionadaId}
                   onChange={(e) => { setVentaSeleccionadaId(e.target.value); setReciboGenerado(null); }}
                   className="w-full bg-[#F9F7F5] border border-neutral-200 rounded-xl p-3 text-sm font-bold focus:border-[#ea0029] outline-none"
                 >
-                  <option value="">— Buscar Venta en Firme —</option>
-                  {ventas.map(v => {
+                  <option value="">— Buscar Venta o Stand By —</option>
+                  {ventasFiltradasSelector.map(v => {
                     const c = clientes.find(cl => cl.id === v.cliente_id);
+                    const prefijo = v.estado === 'Venta - Stand By' ? '⏳ [STAND BY] ' : '';
                     return (
                       <option key={v.id} value={v.id}>
-                        Dpto {v.unidad_numero || 'N/A'} - {c ? `${c.nombres} ${c.apellidos || ''}` : 'Sin Cliente'}
+                        {prefijo}Dpto {v.unidad_numero || 'N/A'} - {c ? `${c.nombres} ${c.apellidos || ''}` : 'Sin Cliente'}
                       </option>
                     );
                   })}
@@ -400,9 +494,23 @@ export default function CobranzasPage() {
               {ventaActiva && clienteActivo && (
                 <div className="bg-[#21242E] rounded-2xl border border-neutral-800 p-6 shadow-xl text-white space-y-5">
                   <div>
-                    <h3 className="text-[10px] text-[#D1C292] font-bold uppercase tracking-widest mb-4 border-b border-white/10 pb-2">
-                      Resumen de Cartera
-                    </h3>
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-4">
+                      <h3 className="text-[10px] text-[#D1C292] font-bold uppercase tracking-widest">
+                        Resumen de Cartera
+                      </h3>
+                      {esStandByActiva && (
+                        <span className="bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[9px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
+                          ⏳ Stand By
+                        </span>
+                      )}
+                    </div>
+
+                    {esStandByActiva && (
+                      <div className="mb-4 bg-amber-500/15 border border-amber-400/30 rounded-xl p-3 text-[10px] text-amber-200 leading-relaxed">
+                        Esta venta está en <strong>Stand By</strong> (pendiente de firma). No suma al flujo oficial de Finanzas hasta que la actives en el Historial de Operaciones.
+                      </div>
+                    )}
+
                     <div className="space-y-2.5 text-xs">
                       <div className="flex justify-between gap-2">
                         <span className="text-white/60">Cliente:</span>
@@ -418,27 +526,66 @@ export default function CobranzasPage() {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-white/60">Estatus:</span>
-                        <span className="font-bold text-[#ea0029]">{ventaActiva.estado}</span>
+                        <span className={`font-bold ${esStandByActiva ? 'text-amber-400' : 'text-[#ea0029]'}`}>
+                          {ventaActiva.estado}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* PROGRESO DE COBRANZA */}
+                  {/* PROGRESO DE COBRANZA (REAL + SIMULADO) */}
                   <div className="pt-4 border-t border-white/10 space-y-3">
                     <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-white/60 uppercase font-bold tracking-wider">Avance de Pago</span>
+                      <span className="text-white/60 uppercase font-bold tracking-wider">Avance Real</span>
                       <span className="font-mono font-bold text-[#D1C292]">{resumenVentaActiva.porcentaje}%</span>
                     </div>
-                    <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                    <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden relative">
+                      {cuotasSimuladas.length > 0 && (
+                        <div
+                          className="absolute inset-y-0 left-0 bg-sky-400/70 rounded-full transition-all duration-300"
+                          style={{ width: `${resumenVentaActiva.porcentajeConSimulacion}%` }}
+                        />
+                      )}
                       <div
-                        className="h-full bg-gradient-to-r from-[#D1C292] to-emerald-400 rounded-full transition-all duration-500"
+                        className="relative h-full bg-gradient-to-r from-[#D1C292] to-emerald-400 rounded-full transition-all duration-500"
                         style={{ width: `${resumenVentaActiva.porcentaje}%` }}
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 pt-2">
+                    {cuotasSimuladas.length > 0 && (
+                      <div className="bg-sky-500/15 border border-sky-400/40 rounded-xl p-3 space-y-1.5">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[9px] font-bold text-sky-300 uppercase tracking-wider">
+                            ✓ Simulación ({cuotasSimuladas.length} {cuotasSimuladas.length === 1 ? 'cuota' : 'cuotas'})
+                          </span>
+                          <span className="font-mono font-bold text-sm text-sky-200">
+                            {resumenVentaActiva.porcentajeConSimulacion}%
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-[11px]">
+                          <span className="text-white/70">Suma marcada:</span>
+                          <span className="font-mono font-bold text-sky-300">
+                            +${resumenVentaActiva.montoSimuladoExtra.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-[11px]">
+                          <span className="text-white/70">Total acumulado:</span>
+                          <span className="font-mono font-bold text-white">
+                            ${resumenVentaActiva.totalConSimulacion.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-[10px] pt-1 border-t border-sky-400/20">
+                          <span className="text-white/60">Saldo restante sim.:</span>
+                          <span className="font-mono text-white/90">
+                            ${resumenVentaActiva.saldoConSimulacion.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-3 pt-1">
                       <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                        <span className="text-[9px] text-emerald-400 font-bold uppercase tracking-wider block">Cobrado</span>
+                        <span className="text-[9px] text-emerald-400 font-bold uppercase tracking-wider block">Cobrado Real</span>
                         <span className="font-mono font-bold text-sm text-white">
                           ${resumenVentaActiva.totalCobrado.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </span>
@@ -452,9 +599,19 @@ export default function CobranzasPage() {
                     </div>
 
                     {resumenVentaActiva.vencidas > 0 && (
-                      <div className="bg-[#ea0029]/20 border border-[#ea0029]/40 rounded-xl px-3 py-2 text-[11px] font-bold text-red-200 flex justify-between items-center">
-                        <span>⚠️ Cuotas Atrasadas</span>
-                        <span className="bg-[#ea0029] text-white px-2 py-0.5 rounded-md font-mono">{resumenVentaActiva.vencidas}</span>
+                      <div className="bg-[#ea0029]/20 border border-[#ea0029]/40 rounded-xl p-3 space-y-2">
+                        <div className="text-[11px] font-bold text-red-200 flex justify-between items-center">
+                          <span>⚠️ Cuotas Atrasadas ({resumenVentaActiva.vencidas})</span>
+                          <span className="font-mono text-white">
+                            ${resumenVentaActiva.montoVencido.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                        <button
+                          onClick={simularCuotasAtrasadas}
+                          className="w-full py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold uppercase tracking-wider text-white transition-colors"
+                        >
+                          ✓ Simular pago de atrasadas
+                        </button>
                       </div>
                     )}
 
@@ -472,30 +629,76 @@ export default function CobranzasPage() {
             {/* PANEL DERECHO: CRONOGRAMA DE PAGOS */}
             <div className="lg:col-span-2">
               {ventaActiva ? (
-                <div className="bg-white rounded-2xl border border-neutral-200/60 shadow-sm overflow-hidden flex flex-col h-[620px]">
-                  <div className="p-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50">
-                    <h2 className="text-xs font-bold text-[#ea0029] uppercase tracking-widest">Cronograma Oficial de Pagos</h2>
-                    <span className="text-[10px] font-bold text-[#415364]/60 uppercase">
-                      {(ventaActiva.cronograma_pagos || []).length} cuotas
-                    </span>
+                <div className="bg-white rounded-2xl border border-neutral-200/60 shadow-sm overflow-hidden flex flex-col h-[640px]">
+                  <div className="p-5 border-b border-neutral-100 flex flex-wrap justify-between items-center gap-2 bg-neutral-50">
+                    <div>
+                      <h2 className="text-xs font-bold text-[#ea0029] uppercase tracking-widest flex items-center gap-2">
+                        Cronograma de Pagos
+                        {esStandByActiva && (
+                          <span className="bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded text-[9px] font-bold uppercase">
+                            ⏳ Stand By
+                          </span>
+                        )}
+                      </h2>
+                      <p className="text-[10px] text-[#415364]/60 mt-0.5">
+                        Marca el visto (✓) en cuotas pendientes para simular el % pagado sin registrar cobro.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {cuotasSimuladas.length > 0 && (
+                        <button
+                          onClick={() => setCuotasSimuladas([])}
+                          className="text-[10px] font-bold uppercase tracking-wider text-sky-700 bg-sky-50 border border-sky-200 hover:bg-sky-100 px-2.5 py-1 rounded-lg transition-colors"
+                        >
+                          Limpiar vistos ({cuotasSimuladas.length})
+                        </button>
+                      )}
+                      <span className="text-[10px] font-bold text-[#415364]/60 uppercase">
+                        {(ventaActiva.cronograma_pagos || []).length} cuotas
+                      </span>
+                    </div>
                   </div>
+
+                  {/* BARRA RÁPIDA DE SIMULACIÓN EN VIVO */}
+                  {cuotasSimuladas.length > 0 && (
+                    <div className="px-5 py-3 bg-sky-50 border-b border-sky-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="bg-sky-600 text-white text-[9px] font-bold uppercase px-2 py-0.5 rounded">
+                          Modo Simulación
+                        </span>
+                        <span className="text-sky-900 font-semibold">
+                          Si paga {cuotasSimuladas.length} {cuotasSimuladas.length === 1 ? 'cuota' : 'cuotas'} (+${resumenVentaActiva.montoSimuladoExtra.toLocaleString('en-US', { minimumFractionDigits: 2 })}):
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 font-mono font-bold">
+                        <span className="text-sky-900">
+                          Total: ${resumenVentaActiva.totalConSimulacion.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
+                        <span className="bg-sky-600 text-white px-2.5 py-0.5 rounded-md">
+                          {resumenVentaActiva.porcentajeConSimulacion}% pagado
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex-1 overflow-y-auto p-2 custom-scrollbar">
                     {ventaActiva.cronograma_pagos && ventaActiva.cronograma_pagos.length > 0 ? (
                       <table className="w-full text-left text-xs">
                         <thead className="sticky top-0 bg-white shadow-sm z-10 text-[10px] text-neutral-500 uppercase tracking-wider">
                           <tr>
-                            <th className="px-4 py-3">Concepto</th>
-                            <th className="px-4 py-3 text-center">Fecha Límite</th>
-                            <th className="px-4 py-3 text-right">Monto</th>
-                            <th className="px-4 py-3 text-center">Estado</th>
-                            <th className="px-4 py-3 text-center">Acción</th>
+                            <th className="px-3 py-3 text-center w-10" title="Marcar para simular % pagado">Sim.</th>
+                            <th className="px-3 py-3">Concepto</th>
+                            <th className="px-3 py-3 text-center">Fecha Límite</th>
+                            <th className="px-3 py-3 text-right">Monto</th>
+                            <th className="px-3 py-3 text-center">Estado</th>
+                            <th className="px-3 py-3 text-center">Acción</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-neutral-100">
                           {ventaActiva.cronograma_pagos.map((cuota: any) => {
                             const estaPagado = cuota.pagado === true;
                             const esVencida = esCuotaVencida(cuota);
+                            const estaSimulada = !estaPagado && cuotasSimuladas.includes(String(cuota.id));
                             const montoMostrar = estaPagado
                               ? Number(cuota.datos_pago?.monto_cobrado ?? cuota.amount)
                               : Number(cuota.amount);
@@ -503,9 +706,30 @@ export default function CobranzasPage() {
                             return (
                               <tr
                                 key={cuota.id}
-                                className={`hover:bg-neutral-50 transition-colors ${estaPagado ? 'bg-[#D1C292]/5' : esVencida ? 'bg-red-50/50' : ''}`}
+                                className={`hover:bg-neutral-50 transition-colors ${
+                                  estaPagado
+                                    ? 'bg-[#D1C292]/5'
+                                    : estaSimulada
+                                      ? 'bg-sky-50/80'
+                                      : esVencida
+                                        ? 'bg-red-50/50'
+                                        : ''
+                                }`}
                               >
-                                <td className={`px-4 py-3 font-bold ${estaPagado ? 'text-neutral-500' : 'text-[#415364]'}`}>
+                                <td className="px-3 py-3 text-center">
+                                  {estaPagado ? (
+                                    <span className="text-emerald-600 font-bold" title="Ya cobrada">✓</span>
+                                  ) : (
+                                    <input
+                                      type="checkbox"
+                                      checked={estaSimulada}
+                                      onChange={() => toggleSimulacionCuota(String(cuota.id))}
+                                      className="w-4 h-4 accent-sky-600 cursor-pointer rounded"
+                                      title="Marcar para simular este pago sin registrarlo"
+                                    />
+                                  )}
+                                </td>
+                                <td className={`px-3 py-3 font-bold ${estaPagado ? 'text-neutral-500' : 'text-[#415364]'}`}>
                                   <div>{cuota.label}</div>
                                   {estaPagado && cuota.datos_pago && (
                                     <div className="text-[10px] font-normal text-neutral-400 mt-0.5">
@@ -513,13 +737,13 @@ export default function CobranzasPage() {
                                     </div>
                                   )}
                                 </td>
-                                <td className="px-4 py-3 text-center font-mono text-neutral-500">
+                                <td className="px-3 py-3 text-center font-mono text-neutral-500">
                                   {formatearFecha(cuota.date)}
                                 </td>
-                                <td className={`px-4 py-3 text-right font-mono font-bold ${estaPagado ? 'text-neutral-500' : 'text-[#415364]'}`}>
+                                <td className={`px-3 py-3 text-right font-mono font-bold ${estaPagado ? 'text-neutral-500' : estaSimulada ? 'text-sky-700' : 'text-[#415364]'}`}>
                                   ${montoMostrar.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                                 </td>
-                                <td className="px-4 py-3 text-center">
+                                <td className="px-3 py-3 text-center">
                                   {estaPagado ? (
                                     <span className="bg-emerald-100 text-emerald-700 px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider">Cobrado</span>
                                   ) : esVencida ? (
@@ -528,7 +752,7 @@ export default function CobranzasPage() {
                                     <span className="bg-amber-100 text-amber-700 px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider">Pendiente</span>
                                   )}
                                 </td>
-                                <td className="px-4 py-3 text-center">
+                                <td className="px-3 py-3 text-center">
                                   {!estaPagado ? (
                                     <div className="flex items-center justify-center gap-1.5">
                                       <button
@@ -583,7 +807,7 @@ export default function CobranzasPage() {
                     <svg className="w-8 h-8 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                   </div>
                   <h3 className="text-sm font-bold text-[#415364] uppercase tracking-widest">Sin Venta Seleccionada</h3>
-                  <p className="text-xs text-neutral-500 mt-2 max-w-xs">Seleccione una venta en firme en el panel izquierdo para visualizar su cronograma y procesar cobros.</p>
+                  <p className="text-xs text-neutral-500 mt-2 max-w-xs">Seleccione una venta oficial o en Stand By en el panel izquierdo para visualizar su cronograma, simular pagos o procesar cobros.</p>
                 </div>
               )}
             </div>
@@ -681,9 +905,16 @@ export default function CobranzasPage() {
                             <div className="font-bold text-[#415364]">
                               {item.cliente ? `${item.cliente.nombres} ${item.cliente.apellidos || ''}` : 'Sin Cliente'}
                             </div>
-                            <span className="inline-block text-[9px] font-bold uppercase tracking-wider bg-[#415364]/10 text-[#415364] px-2 py-0.5 rounded mt-1">
-                              Dpto. {item.venta.unidad_numero || 'N/A'}
-                            </span>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <span className="inline-block text-[9px] font-bold uppercase tracking-wider bg-[#415364]/10 text-[#415364] px-2 py-0.5 rounded">
+                                Dpto. {item.venta.unidad_numero || 'N/A'}
+                              </span>
+                              {item.venta.estado === 'Venta - Stand By' && (
+                                <span className="inline-block text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
+                                  Stand By
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-5 py-4 font-medium text-[#415364]">
                             {item.cuota.label}
