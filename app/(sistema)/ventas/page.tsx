@@ -18,6 +18,25 @@ interface NotaObservacion {
   descripcion: string;
 }
 
+// Suma meses sin desbordar en meses cortos; si forzarFinDeMes es true, siempre cae en el último día real del mes
+const sumarMesesSeguro = (fechaIso: string, mesesASumar: number, forzarFinDeMes = false): string => {
+  if (!fechaIso) return '';
+  const partes = fechaIso.split('-').map(Number);
+  if (partes.length !== 3 || partes.some(isNaN)) return '';
+
+  const [anioBase, mesBase, diaBase] = partes;
+  const totalMeses = (mesBase - 1) + mesesASumar;
+  const anioDestino = anioBase + Math.floor(totalMeses / 12);
+  const mesDestino = ((totalMeses % 12) + 12) % 12; // 0..11
+
+  const ultimoDiaMes = new Date(anioDestino, mesDestino + 1, 0).getDate();
+  const diaDestino = forzarFinDeMes ? ultimoDiaMes : Math.min(diaBase, ultimoDiaMes);
+
+  const mm = String(mesDestino + 1).padStart(2, '0');
+  const dd = String(diaDestino).padStart(2, '0');
+  return `${anioDestino}-${mm}-${dd}`;
+};
+
 export default function GestorOperacionesPage() {
   const [activeTab, setActiveTab] = useState<'reserva' | 'informe_negocio' | 'expediente' | 'historial'>('reserva');
   const [propiedades, setPropiedades] = useState<any[]>([]);
@@ -59,6 +78,7 @@ export default function GestorOperacionesPage() {
   const [fechaReservaInf, setFechaReservaInf] = useState(hoyStr);
   const [fechaFirmaPromesa, setFechaFirmaPromesa] = useState(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
   const [fechaInicioConstruccion, setFechaInicioConstruccion] = useState(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
+  const [pagarFinDeMes, setPagarFinDeMes] = useState<boolean>(false);
 
   const [tipoEntrada, setTipoEntrada] = useState<'porcentaje' | 'valor'>('porcentaje');
   const [valorEntrada, setValorEntrada] = useState<number>(25);
@@ -236,6 +256,7 @@ export default function GestorOperacionesPage() {
         forma_pago_saldo: formaFinanciamientoSaldo,
         observaciones_json: notas,
         observaciones_texto: observacionesNegocio,
+        pagar_fin_de_mes: pagarFinDeMes,
         cuotas_db: cronogramaCuotas
       };
 
@@ -329,11 +350,13 @@ export default function GestorOperacionesPage() {
       setFormaFinanciamientoSaldo(parsedMeta.forma_pago_saldo || 'Crédito Hipotecario (Banco)');
       setObservacionesNegocio(parsedMeta.observaciones_texto || '');
       setNotas(parsedMeta.observaciones_json || []);
+      setPagarFinDeMes(Boolean(parsedMeta.pagar_fin_de_mes));
 
       if (parsedMeta.cuotas_db && Array.isArray(parsedMeta.cuotas_db)) {
         setCronogramaCuotas(parsedMeta.cuotas_db);
       }
     } else {
+      setPagarFinDeMes(false);
       if (venta.motivo_descuento && venta.motivo_descuento !== 'Cierre de Venta' && venta.motivo_descuento !== 'Informe de Negocio' && !venta.motivo_descuento.includes('Borrador')) {
         setObservacionesNegocio(venta.motivo_descuento);
       } else {
@@ -382,6 +405,28 @@ export default function GestorOperacionesPage() {
   };
   const eliminarNota = (id: string) => setNotas(notas.filter(n => n.id !== id));
 
+  const handleToggleFinDeMes = (activar: boolean) => {
+    setPagarFinDeMes(activar);
+    if (cronogramaCuotas.length === 0) return;
+
+    // Recalcula las fechas inmediatamente manteniendo los valores editados de cada cuota
+    setCronogramaCuotas(prev => {
+      let idxIni = 0;
+      let idxCons = 0;
+      return prev.map(c => {
+        if (c.tipo === 'inicial') {
+          const nuevaFecha = fechaFirmaPromesa ? sumarMesesSeguro(fechaFirmaPromesa, idxIni, activar) : c.fechaPago;
+          idxIni++;
+          return { ...c, fechaPago: nuevaFecha || c.fechaPago };
+        } else {
+          const nuevaFecha = fechaInicioConstruccion ? sumarMesesSeguro(fechaInicioConstruccion, idxCons, activar) : c.fechaPago;
+          idxCons++;
+          return { ...c, fechaPago: nuevaFecha || c.fechaPago };
+        }
+      });
+    });
+  };
+
   useEffect(() => {
     if (operacionEdicionId && cronogramaCuotas.length > 0) return;
 
@@ -390,58 +435,46 @@ export default function GestorOperacionesPage() {
     }
     let cuotasGeneradas: CuotaMes[] = [];
 
-    // CUOTAS INICIALES (Blindado si el usuario presiona Delete en la fecha)
+    // CUOTAS INICIALES (Sin desbordamiento; respeta "Fin de mes" si está activo)
     const mesesIniSeguros = Math.min(24, Math.max(0, Number(mesesInicial) || 0));
     if (calcInforme.saldoFirmaPromesa > 0 && mesesIniSeguros > 0 && fechaFirmaPromesa) {
-      const baseIni = new Date(fechaFirmaPromesa + 'T12:00:00');
-      if (!isNaN(baseIni.getTime())) {
-        const valorAbono = Number((calcInforme.saldoFirmaPromesa / mesesIniSeguros).toFixed(2));
-        for (let i = 0; i < mesesIniSeguros; i++) {
-          const d = new Date(baseIni);
-          d.setMonth(d.getMonth() + i);
-          if (!isNaN(d.getTime())) {
-            cuotasGeneradas.push({
-              id: `ini-${i}`,
-              tipo: 'inicial',
-              numeroCuota: i + 1,
-              fechaPago: d.toISOString().split('T')[0],
-              valor: valorAbono,
-              esEditable: false
-            });
-          }
+      const valorAbono = Number((calcInforme.saldoFirmaPromesa / mesesIniSeguros).toFixed(2));
+      for (let i = 0; i < mesesIniSeguros; i++) {
+        const fechaSegura = sumarMesesSeguro(fechaFirmaPromesa, i, pagarFinDeMes);
+        if (fechaSegura) {
+          cuotasGeneradas.push({
+            id: `ini-${i}`,
+            tipo: 'inicial',
+            numeroCuota: i + 1,
+            fechaPago: fechaSegura,
+            valor: valorAbono,
+            esEditable: false
+          });
         }
       }
     }
 
-    // CUOTAS DE CONSTRUCCIÓN (Blindado si el usuario presiona Delete en fecha o meses)
+    // CUOTAS DE CONSTRUCCIÓN (Sin desbordamiento; respeta "Fin de mes" si está activo)
     const mesesConstSeguros = Math.min(120, Math.max(0, Number(mesesConstruccion) || 0));
     if (mesesConstSeguros > 0 && calcInforme.entradaDiferirTotal > 0 && fechaInicioConstruccion) {
-      const partes = fechaInicioConstruccion.split('-');
-      if (partes.length === 3) {
-        const [y, m, d] = partes;
-        const baseDate = new Date(Number(y), Number(m) - 1, Number(d), 12, 0, 0);
-        if (!isNaN(baseDate.getTime())) {
-          const valorBaseCuota = Number((calcInforme.entradaDiferirTotal / mesesConstSeguros).toFixed(2));
-          for (let i = 0; i < mesesConstSeguros; i++) {
-            const currentDate = new Date(baseDate);
-            currentDate.setMonth(currentDate.getMonth() + i);
-            if (!isNaN(currentDate.getTime())) {
-              cuotasGeneradas.push({
-                id: `cons-${i}`,
-                tipo: 'construccion',
-                numeroCuota: i + 1,
-                fechaPago: currentDate.toISOString().split('T')[0],
-                valor: valorBaseCuota,
-                esEditable: false
-              });
-            }
-          }
+      const valorBaseCuota = Number((calcInforme.entradaDiferirTotal / mesesConstSeguros).toFixed(2));
+      for (let i = 0; i < mesesConstSeguros; i++) {
+        const fechaSegura = sumarMesesSeguro(fechaInicioConstruccion, i, pagarFinDeMes);
+        if (fechaSegura) {
+          cuotasGeneradas.push({
+            id: `cons-${i}`,
+            tipo: 'construccion',
+            numeroCuota: i + 1,
+            fechaPago: fechaSegura,
+            valor: valorBaseCuota,
+            esEditable: false
+          });
         }
       }
     }
 
     setCronogramaCuotas(cuotasGeneradas);
-  }, [propiedadActivaInforme, mesesConstruccion, calcInforme.entradaDiferirTotal, calcInforme.saldoFirmaPromesa, fechaInicioConstruccion, mesesInicial, fechaFirmaPromesa]);
+  }, [propiedadActivaInforme, mesesConstruccion, calcInforme.entradaDiferirTotal, calcInforme.saldoFirmaPromesa, fechaInicioConstruccion, mesesInicial, fechaFirmaPromesa, pagarFinDeMes]);
 
   const actualizarAtributoCuota = (id: string, campo: 'valor' | 'fechaPago', nuevoValor: any) => {
     let nuevoCrono = cronogramaCuotas.map(c => ({ ...c }));
@@ -854,10 +887,37 @@ export default function GestorOperacionesPage() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 bg-[#F9F7F5] p-4 rounded-xl border border-neutral-100">
-                            <div><label className="block text-[10px] font-bold uppercase mb-1">Firma Reserva</label><input type="date" value={fechaReservaInf} onChange={(e) => setFechaReservaInf(e.target.value)} className="w-full text-xs p-2 border rounded-md outline-none focus:border-[#ea0029]" /></div>
-                            <div><label className="block text-[10px] font-bold uppercase mb-1">Inicio Cuota Inicial</label><input type="date" value={fechaFirmaPromesa} onChange={(e) => setFechaFirmaPromesa(e.target.value)} className="w-full text-xs p-2 border rounded-md outline-none focus:border-[#ea0029]" /></div>
-                            <div><label className="block text-[10px] font-bold uppercase mb-1 text-[#ea0029]">Inicio Cuotas Construcción</label><input type="date" value={fechaInicioConstruccion} onChange={(e) => setFechaInicioConstruccion(e.target.value)} className="w-full text-xs p-2 border border-[#ea0029]/40 rounded-md outline-none focus:border-[#ea0029]" /></div>
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6 bg-[#F9F7F5] p-4 rounded-xl border border-neutral-100 items-end">
+                            <div>
+                              <label className="block text-[10px] font-bold uppercase mb-1">Firma Reserva</label>
+                              <input type="date" value={fechaReservaInf} onChange={(e) => setFechaReservaInf(e.target.value)} className="w-full text-xs p-2 border rounded-md outline-none focus:border-[#ea0029] bg-white" />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold uppercase mb-1">Inicio Cuota Inicial</label>
+                              <input type="date" value={fechaFirmaPromesa} onChange={(e) => setFechaFirmaPromesa(e.target.value)} className="w-full text-xs p-2 border rounded-md outline-none focus:border-[#ea0029] bg-white" />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold uppercase mb-1 text-[#ea0029]">Inicio Cuotas Construcción</label>
+                              <input type="date" value={fechaInicioConstruccion} onChange={(e) => setFechaInicioConstruccion(e.target.value)} className="w-full text-xs p-2 border border-[#ea0029]/40 rounded-md outline-none focus:border-[#ea0029] bg-white" />
+                            </div>
+                            <div>
+                              <label
+                                className={`flex items-center justify-center gap-2 p-2 rounded-md border cursor-pointer select-none transition-all h-[34px] ${
+                                  pagarFinDeMes
+                                    ? 'bg-[#21242E] text-[#D1C292] border-[#21242E] shadow-sm'
+                                    : 'bg-white text-[#415364] border-[#415364]/25 hover:border-[#ea0029]'
+                                }`}
+                                title="Ajusta automáticamente todas las cuotas al último día exacto de cada mes (28/29 feb, 30 abr, 31 mar...)"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={pagarFinDeMes}
+                                  onChange={(e) => handleToggleFinDeMes(e.target.checked)}
+                                  className="w-3.5 h-3.5 accent-[#ea0029] cursor-pointer"
+                                />
+                                <span className="text-[10px] font-bold uppercase tracking-wider whitespace-nowrap">Fin de Mes</span>
+                              </label>
+                            </div>
                           </div>
 
                           {mostrarCalculadoraRefuerzos && (
