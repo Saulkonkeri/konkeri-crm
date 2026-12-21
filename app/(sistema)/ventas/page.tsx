@@ -39,7 +39,6 @@ export default function GestorOperacionesPage() {
   const [pestañaInforme, setPestañaInforme] = useState<'configurar' | 'previsualizar'>('configurar');
   const [informeForm, setInformeForm] = useState({ clienteId: '', propiedadId: '' });
   
-  // FINANCIAMIENTO DEL SALDO (El de la inicial ya no es necesario)
   const [formaFinanciamientoSaldo, setFormaFinanciamientoSaldo] = useState('Crédito Hipotecario (Banco)');
   
   const [observacionesNegocio, setObservacionesNegocio] = useState('');
@@ -98,24 +97,25 @@ export default function GestorOperacionesPage() {
     inicializarEcosistema();
   }, []);
 
+  const cargarHistorial = async () => {
+    setCargandoHistorial(true);
+    try {
+      const { data } = await supabase
+        .from('cotizaciones')
+        .select('*')
+        .in('estado', ['Reserva Comercial', 'Informe de Negocio', 'Venta - Stand By', 'Venta - En Cierre'])
+        .order('created_at', { ascending: false });
+        
+      if (data) setHistorialVentas(data);
+    } catch (error) {
+      console.error("Error al cargar historial:", error);
+    } finally {
+      setCargandoHistorial(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === 'historial') {
-      const cargarHistorial = async () => {
-        setCargandoHistorial(true);
-        try {
-          const { data, error } = await supabase
-            .from('cotizaciones')
-            .select('*')
-            .in('estado', ['Reserva Comercial', 'Informe de Negocio', 'Venta - En Cierre'])
-            .order('created_at', { ascending: false });
-            
-          if (data) setHistorialVentas(data);
-        } catch (error) {
-          console.error("Error al cargar historial:", error);
-        } finally {
-          setCargandoHistorial(false);
-        }
-      };
       cargarHistorial();
     }
   }, [activeTab]);
@@ -183,7 +183,6 @@ export default function GestorOperacionesPage() {
     };
   }, [propiedadActivaInforme, tipoInicial, valorInicial, tipoEntrada, valorEntrada, tipoDescuento, valorDescuento, infReservaValor]);
 
-  // Variables calculadas para mostrar la fase de construcción vs saldo final de forma clara
   const totalConstruccion = calcInforme.cuotaInicialTotal + calcInforme.entradaDiferirTotal;
   const pctConstruccion = calcInforme.precioTotal > 0 ? (totalConstruccion / calcInforme.precioTotal) * 100 : 0;
   const pctSaldo = calcInforme.precioTotal > 0 ? (calcInforme.contraEntrega / calcInforme.precioTotal) * 100 : 0;
@@ -222,7 +221,7 @@ export default function GestorOperacionesPage() {
     } catch (err: any) { alert(`Error: ${err.message}`); } finally { setGuardando(false); }
   };
 
-  const registrarOperacion = async (estadoOp: 'Informe de Negocio' | 'Venta - En Cierre') => {
+  const registrarOperacion = async (estadoOp: 'Informe de Negocio' | 'Venta - Stand By' | 'Venta - En Cierre') => {
     if (!informeForm.clienteId || !informeForm.propiedadId) {
       alert("Por favor configure el negocio seleccionando Cliente y Unidad."); return;
     }
@@ -261,14 +260,42 @@ export default function GestorOperacionesPage() {
       if (estadoOp === 'Venta - En Cierre') {
         await supabase.from('propiedades').update({ estado: 'En Cierre' }).eq('id', informeForm.propiedadId);
         setPropiedades(prev => prev.map(p => p.id.toString() === informeForm.propiedadId.toString() ? { ...p, estado: 'En Cierre' } : p));
+      } else if (estadoOp === 'Venta - Stand By') {
+        await supabase.from('propiedades').update({ estado: 'Reservado' }).eq('id', informeForm.propiedadId);
+        setPropiedades(prev => prev.map(p => p.id.toString() === informeForm.propiedadId.toString() ? { ...p, estado: 'Reservado' } : p));
       }
       
-      alert(`✅ ¡${estadoOp} guardado exitosamente!`);
+      const msgExtra =
+        estadoOp === 'Venta - Stand By'
+          ? '\n\nQuedó registrada con su plan de pagos, pero NO suma al flujo oficial de Finanzas hasta que actives la firma.'
+          : '';
+      alert(`✅ ¡${estadoOp} guardada exitosamente!${msgExtra}`);
       setOperacionEdicionId(null);
     } catch (err: any) {
       alert(`❌ Error al guardar: ${err.message}`);
     } finally {
       setGuardandoVenta(false);
+    }
+  };
+
+  const activarVentaOficial = async (venta: any) => {
+    const cliente = clientes.find(c => c.id === venta.cliente_id);
+    const nombreCli = cliente ? `${cliente.nombres} ${cliente.apellidos || ''}`.trim() : 'este cliente';
+    const confirmar = window.confirm(
+      `¿Confirmas que ${nombreCli} (Dpto. ${venta.unidad_numero || '---'}) ya firmó promesa?\n\nPasará de Stand By a "Venta - En Cierre" y se incluirá en el flujo oficial de Finanzas.`
+    );
+    if (!confirmar) return;
+
+    try {
+      await supabase.from('cotizaciones').update({ estado: 'Venta - En Cierre' }).eq('id', venta.id);
+      if (venta.unidad_id) {
+        await supabase.from('propiedades').update({ estado: 'En Cierre' }).eq('id', venta.unidad_id);
+        setPropiedades(prev => prev.map(p => p.id.toString() === venta.unidad_id.toString() ? { ...p, estado: 'En Cierre' } : p));
+      }
+      setHistorialVentas(prev => prev.map(v => v.id === venta.id ? { ...v, estado: 'Venta - En Cierre' } : v));
+      alert('✅ Venta activada como oficial. Ya está reflejada en Finanzas.');
+    } catch (err: any) {
+      alert(`❌ Error al activar venta: ${err.message}`);
     }
   };
 
@@ -532,16 +559,16 @@ export default function GestorOperacionesPage() {
 
           <div className="flex bg-[#dce3eb]/50 p-1.5 rounded-xl w-full lg:w-auto overflow-x-auto border border-[#415364]/10 shadow-inner gap-1">
             <button onClick={() => setActiveTab('reserva')} className={`px-4 md:px-5 py-2.5 text-[11px] md:text-xs font-bold tracking-wider uppercase rounded-lg transition-all whitespace-nowrap ${activeTab === 'reserva' ? 'bg-white text-[#ea0029] shadow-sm' : 'text-[#415364]/70 hover:text-[#415364]'}`}>
-              1. Bloqueo
+1. Bloqueo
             </button>
             <button onClick={() => setActiveTab('informe_negocio')} className={`px-4 md:px-5 py-2.5 text-[11px] md:text-xs font-bold tracking-wider uppercase rounded-lg transition-all whitespace-nowrap ${activeTab === 'informe_negocio' ? 'bg-white text-[#ea0029] shadow-sm' : 'text-[#415364]/70 hover:text-[#415364]'}`}>
-              2. Negocio
+2. Negocio
             </button>
             <button onClick={() => setActiveTab('expediente')} className={`px-4 md:px-5 py-2.5 text-[11px] md:text-xs font-bold tracking-wider uppercase rounded-lg transition-all whitespace-nowrap ${activeTab === 'expediente' ? 'bg-white text-[#ea0029] shadow-sm' : 'text-[#415364]/70 hover:text-[#415364]'}`}>
-              3. Expediente
+3. Expediente
             </button>
             <button onClick={() => setActiveTab('historial')} className={`px-4 md:px-5 py-2.5 text-[11px] md:text-xs font-bold tracking-wider uppercase rounded-lg transition-all whitespace-nowrap ${activeTab === 'historial' ? 'bg-[#21242E] text-[#D1C292] shadow-md' : 'text-[#415364]/70 hover:text-[#21242E] hover:bg-white/50'}`}>
-              4. Historial Operaciones
+4. Historial Operaciones
             </button>
           </div>
         </div>
@@ -617,7 +644,6 @@ export default function GestorOperacionesPage() {
            ======================================================= */}
         {activeTab === 'informe_negocio' && (
           <div className="animate-in fade-in">
-            {/* CABECERA INFORME NEGOCIO */}
             <div className="mb-6 flex justify-end">
               {propiedadActivaInforme && (
                 <div className="flex bg-[#dce3eb]/50 p-1.5 rounded-xl border border-[#415364]/10 shadow-inner">
@@ -733,10 +759,10 @@ export default function GestorOperacionesPage() {
                                </div>
                                {notas.length === 0 && <p className="text-xs text-[#415364]/50 italic">No hay notas adicionales. El informe saldrá limpio.</p>}
                                <div className="space-y-3">
-                                 {notas.map((nota, idx) => (
+                                 {notas.map((nota) => (
                                     <div key={nota.id} className="flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-lg border border-neutral-200 items-center">
                                        <div className="flex-1 w-full">
-                                          <input type="text" placeholder="Título (Ej. Promoción, Bono...)" value={nota.titulo} onChange={e => actualizarNota(nota.id, 'titulo', e.target.value)} className="w-full text-[10px] font-bold uppercase text-[#ea0029] border-b border-neutral-200 pb-1 mb-1 outline-none" />
+                                          <input type="text" placeholder="Título (Ej. Condición de firma, Promoción...)" value={nota.titulo} onChange={e => actualizarNota(nota.id, 'titulo', e.target.value)} className="w-full text-[10px] font-bold uppercase text-[#ea0029] border-b border-neutral-200 pb-1 mb-1 outline-none" />
                                           <input type="text" placeholder="Descripción de la observación..." value={nota.descripcion} onChange={e => actualizarNota(nota.id, 'descripcion', e.target.value)} className="w-full text-xs text-[#415364] outline-none" />
                                        </div>
                                        <button onClick={() => eliminarNota(nota.id)} className="text-[#415364]/40 hover:text-[#ea0029] p-2">
@@ -829,7 +855,6 @@ export default function GestorOperacionesPage() {
 
                           <div className="max-h-80 overflow-y-auto border border-[#415364]/10 rounded-xl divide-y divide-[#415364]/5 custom-scrollbar bg-white">
                             
-                            {/* Reserva Fija UI */}
                             <div className="flex justify-between items-center p-3 bg-neutral-50">
                                <span className="text-[11px] font-bold text-neutral-600 w-32">Reserva Inmediata</span>
                                <div className="flex items-center gap-4">
@@ -841,7 +866,6 @@ export default function GestorOperacionesPage() {
                                </div>
                             </div>
 
-                            {/* Cuotas Intermedias UI */}
                             {cronogramaCuotas.map(cuota => (
                               <div key={cuota.id} className={`flex justify-between items-center p-3 ${cuota.tipo === 'inicial' ? 'bg-[#D1C292]/10' : ''}`}>
                                 <span className={`text-[11px] font-bold ${cuota.tipo === 'inicial' ? 'text-[#D1C292] w-32' : 'text-[#415364] w-32'}`}>
@@ -858,7 +882,6 @@ export default function GestorOperacionesPage() {
                               </div>
                             ))}
 
-                            {/* Saldo Final Contraentrega UI */}
                             {cronogramaCuotas.length > 0 && (
                               <div className="flex justify-between items-center p-3 bg-[#B94A36]/10">
                                  <span className="text-[11px] font-bold text-[#B94A36] w-32">
@@ -882,16 +905,13 @@ export default function GestorOperacionesPage() {
                     )}
                   </>
                 ) : (
-                  /* =========================================================================
-                     PREVISUALIZADOR DEL INFORME DE NEGOCIO (PDF)
-                     ========================================================================= */
+                  /* PREVISUALIZADOR DEL INFORME DE NEGOCIO (PDF) */
                   <div className="bg-[#1a1c23] py-10 rounded-2xl shadow-inner flex justify-center border border-[#415364]/30 overflow-x-auto min-h-[700px]">
                     <div id="plantilla-pdf-arienzo" className="bg-white mx-auto text-[#222222] shadow-2xl relative box-border scale-95 sm:scale-100 origin-top overflow-hidden p-[12mm]" style={{ width: '210mm', height: '297mm' }}>
                       <div className="border-[1.5px] border-[#333333] p-1 h-full flex flex-col">
                         <div className="border-[1.5px] border-[#333333] p-5 h-full flex flex-col justify-between">
                           
                           <div className="flex-none">
-                            {/* HEADER */}
                             <div className="flex justify-between items-center mb-5 border-b border-[#333333]/20 pb-4">
                               <img src="https://ijzqqbybubruthargcnq.supabase.co/storage/v1/object/public/imagenes%20para%20web%20arienzo/arienzo-logo-terracota.svg" alt="Arienzo" className="h-6 max-w-[120px] object-contain" />
                               <h1 className="text-[14pt] font-bold tracking-widest uppercase text-[#333333] ml-4">Informe de Negocio</h1>
@@ -901,7 +921,6 @@ export default function GestorOperacionesPage() {
                               </div>
                             </div>
                             
-                            {/* INFORMACIÓN DEL CLIENTE */}
                             <div className="bg-[#F2EFEB] text-[#B94A36] font-bold text-[7pt] px-3 py-1.5 uppercase border-t border-l border-r border-[#333333] tracking-widest">Información del Cliente</div>
                             <div className="grid grid-cols-4 gap-y-2.5 gap-x-4 text-[7pt] border border-[#333333] p-4 uppercase">
                                 <div className="col-span-2"><strong>Cliente / Titular:</strong> <span className="text-neutral-700">{clienteActivoInforme?.nombres || '---'} {clienteActivoInforme?.apellidos || ''}</span></div>
@@ -913,7 +932,6 @@ export default function GestorOperacionesPage() {
                                 <div className="col-span-2"><strong>Teléfono:</strong> <span className="text-neutral-700">{clienteActivoInforme?.telefono || clienteActivoInforme?.celular || '---'}</span></div>
                             </div>
 
-                            {/* DESCRIPCIÓN DEL PRODUCTO */}
                             <div className="bg-[#F2EFEB] text-[#B94A36] font-bold text-[7pt] px-3 py-1.5 uppercase border-t border-l border-r border-[#333333] tracking-widest mt-4">Descripción del Producto</div>
                             <div className="grid grid-cols-4 gap-y-2.5 gap-x-4 text-[7pt] border border-[#333333] p-4 uppercase mb-2">
                                 <div><strong>Departamento No.:</strong> <span className="text-neutral-700">{detallesManuales.unidad || '---'}</span></div>
@@ -928,8 +946,6 @@ export default function GestorOperacionesPage() {
                           </div>
                           
                           <div className="flex flex-col gap-3 mt-2 flex-1 min-h-0">
-                            
-                            {/* 1. RESUMEN DE PRECIOS Y FINANCIAMIENTO */}
                             <div className="border border-[#333333] flex-none">
                                 <div className="bg-[#F2EFEB] text-[#B94A36] font-bold text-[7pt] px-3 py-1.5 uppercase border-b border-[#333333] tracking-widest">
                                   Condiciones de Negocio
@@ -964,13 +980,11 @@ export default function GestorOperacionesPage() {
                                 </div>
                             </div>
 
-                            {/* 2. TABLA DE PAGOS (2 COLUMNAS FULL WIDTH) */}
                             <div className="border border-[#333333] flex flex-col flex-1 overflow-hidden">
                                 <div className="bg-[#F2EFEB] text-[#B94A36] font-bold text-[7pt] px-3 py-1.5 uppercase border-b border-[#333333] tracking-widest">
                                   Cronograma de Pagos
                                 </div>
                                 <div className="flex gap-6 w-full flex-1 p-3">
-                                  {/* Columna Izquierda */}
                                   <div className="flex-1 flex flex-col gap-1">
                                     {columnaPagosIzq.map(c => (
                                       <div key={c.id} className="flex justify-between text-[6.5pt] border-b border-[#333333]/20 pb-0.5 uppercase">
@@ -981,10 +995,8 @@ export default function GestorOperacionesPage() {
                                     ))}
                                   </div>
                                   
-                                  {/* Divisor Central */}
                                   <div className="w-[1px] bg-[#333333]/20 my-1"></div>
 
-                                  {/* Columna Derecha */}
                                   <div className="flex-1 flex flex-col gap-1">
                                     {columnaPagosDer.map(c => (
                                       <div key={c.id} className="flex justify-between text-[6.5pt] border-b border-[#333333]/20 pb-0.5 uppercase">
@@ -997,7 +1009,6 @@ export default function GestorOperacionesPage() {
                                 </div>
                             </div>
 
-                            {/* 3. NOTAS Y OBSERVACIONES */}
                             <div className="border border-[#333333] flex-none">
                                 <div className="bg-[#F2EFEB] text-[#B94A36] font-bold text-[7pt] px-3 py-1.5 uppercase border-b border-[#333333] tracking-widest">
                                   Notas y Observaciones Adicionales
@@ -1010,10 +1021,8 @@ export default function GestorOperacionesPage() {
                                   {!observacionesNegocio && notas.length === 0 && <p className="italic text-neutral-400 normal-case">Sin observaciones especiales registradas en este acuerdo.</p>}
                                 </div>
                             </div>
-
                           </div>
 
-                          {/* FIRMAS INFORME */}
                           <div className="flex-none mt-8 pt-4 grid grid-cols-2 gap-16 px-10">
                               <div className="text-center border-t border-[#333333] pt-2">
                                   <p className="text-[7pt] font-bold uppercase tracking-widest text-neutral-800">{clienteActivoInforme?.nombres || 'FIRMA DEL CLIENTE'} {clienteActivoInforme?.apellidos || ''}</p>
@@ -1058,20 +1067,29 @@ export default function GestorOperacionesPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-3 mt-8">
+                  <div className="flex flex-col gap-2.5 mt-8">
                     <button onClick={() => imprimirDocumento('plantilla-pdf-arienzo', 'Informe_Negocio')} disabled={!propiedadActivaInforme} className="w-full bg-[#21242E] text-white rounded-xl p-3.5 text-[10px] font-bold uppercase tracking-widest hover:bg-neutral-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                       Imprimir Documento
                     </button>
                     
-                    <div className="grid grid-cols-2 gap-2 mt-1">
+                    <div className="grid grid-cols-2 gap-2">
                       <button onClick={() => registrarOperacion('Informe de Negocio')} disabled={!propiedadActivaInforme || guardandoVenta} className="w-full bg-[#D1C292] text-[#21242E] rounded-xl p-3 text-[9px] font-bold uppercase tracking-widest hover:bg-[#c4b37f] transition-colors shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5">
                         Guardar Informe
                       </button>
-                      <button onClick={() => registrarOperacion('Venta - En Cierre')} disabled={!propiedadActivaInforme || guardandoVenta} className="w-full bg-[#ea0029] text-white rounded-xl p-3 text-[9px] font-bold uppercase tracking-widest hover:bg-[#c90022] transition-colors shadow-md disabled:opacity-50 flex items-center justify-center gap-1.5">
-                        {guardandoVenta ? '...' : 'Registrar Venta'}
+                      <button
+                        onClick={() => registrarOperacion('Venta - Stand By')}
+                        disabled={!propiedadActivaInforme || guardandoVenta}
+                        title="Guarda el plan de pagos sin sumarlo al flujo oficial de Finanzas hasta que firme"
+                        className="w-full bg-amber-500 text-white rounded-xl p-3 text-[9px] font-bold uppercase tracking-widest hover:bg-amber-600 transition-colors shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5"
+                      >
+                        ⏳ Venta Stand By
                       </button>
                     </div>
+
+                    <button onClick={() => registrarOperacion('Venta - En Cierre')} disabled={!propiedadActivaInforme || guardandoVenta} className="w-full bg-[#ea0029] text-white rounded-xl p-3.5 text-[10px] font-bold uppercase tracking-widest hover:bg-[#c90022] transition-colors shadow-md disabled:opacity-50 flex items-center justify-center gap-1.5">
+                      {guardandoVenta ? 'Guardando...' : 'Registrar Venta Oficial (Firmada)'}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1130,8 +1148,8 @@ export default function GestorOperacionesPage() {
         {activeTab === 'historial' && (
           <div className="bg-white border border-neutral-200/60 rounded-2xl p-6 md:p-8 shadow-sm max-w-6xl mx-auto animate-in fade-in">
             <div className="mb-6 border-b border-neutral-100 pb-4">
-              <h3 className="text-sm font-bold text-[#415364] uppercase tracking-wider">Historial de Operaciones (Reservas y Cierres)</h3>
-              <p className="text-xs text-[#415364]/60 mt-1">Consulte todas las operaciones comerciales registradas en el sistema para edición o impresión.</p>
+              <h3 className="text-sm font-bold text-[#415364] uppercase tracking-wider">Historial de Operaciones (Reservas, Stand By y Cierres)</h3>
+              <p className="text-xs text-[#415364]/60 mt-1">Consulte todas las operaciones comerciales registradas para edición, impresión o activación de firma.</p>
             </div>
             
             {cargandoHistorial ? (
@@ -1163,19 +1181,31 @@ export default function GestorOperacionesPage() {
                           <td className="px-4 py-3">
                             <span className={`px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider ${
                               venta.estado === 'Venta - En Cierre' ? 'bg-[#ea0029]/10 text-[#ea0029]' : 
+                              venta.estado === 'Venta - Stand By' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
                               venta.estado === 'Reserva Comercial' ? 'bg-[#415364]/10 text-[#415364]' : 
                               'bg-[#D1C292]/20 text-[#B94A36]'
                             }`}>
-                              {venta.estado || 'Informe de Negocio'}
+                              {venta.estado === 'Venta - Stand By' ? '⏳ Venta - Stand By' : (venta.estado || 'Informe de Negocio')}
                             </span>
                           </td>
                           <td className="px-4 py-3 font-mono font-bold text-[#415364] text-right">${(venta.precio_total || 0).toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
                           <td className="px-4 py-3 text-neutral-500 text-center font-mono">{new Date(venta.created_at).toLocaleDateString('es-ES')}</td>
                           <td className="px-4 py-3 text-center">
-                            <button onClick={() => cargarOperacionEnGestor(venta)} className="text-[10px] font-bold bg-[#21242E] text-white px-3 py-1.5 rounded-md hover:bg-[#415364] transition-colors flex items-center justify-center gap-1 mx-auto shadow-sm">
-                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                              Cargar Operación
-                            </button>
+                            <div className="flex items-center justify-center gap-2">
+                              {venta.estado === 'Venta - Stand By' && (
+                                <button
+                                  onClick={() => activarVentaOficial(venta)}
+                                  className="text-[10px] font-bold bg-emerald-600 text-white px-3 py-1.5 rounded-md hover:bg-emerald-700 transition-colors shadow-sm"
+                                  title="Convertir a Venta Oficial (ya firmada) e incluir en Finanzas"
+                                >
+                                  ✓ Activar Firma
+                                </button>
+                              )}
+                              <button onClick={() => cargarOperacionEnGestor(venta)} className="text-[10px] font-bold bg-[#21242E] text-white px-3 py-1.5 rounded-md hover:bg-[#415364] transition-colors flex items-center justify-center gap-1 shadow-sm">
+                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                Cargar
+                              </button>
+                            </div>
                           </td>
                         </tr>
                        )
@@ -1207,7 +1237,7 @@ export default function GestorOperacionesPage() {
               <div className="flex justify-between items-center border-b border-[#EAE3DC] pb-4 mb-4"><span className="text-[10px] uppercase font-bold text-[#8C8A87] tracking-wider">Recibimos de:</span><span className="text-sm font-bold uppercase">{clienteActivoReserva?.nombres || ''} {clienteActivoReserva?.apellidos || ''}</span></div>
               <div className="flex flex-col border-b border-[#EAE3DC] pb-4 mb-4">
                 <span className="text-[10px] uppercase font-bold text-[#8C8A87] tracking-wider mb-2">Por Concepto de:</span>
-                <span className="text-sm text-justify leading-relaxed mb-3">Reserva y bloqueo comercial de la siguiente unidad perteneciente al Proyecto Inmobiliario "Arienzo Boutique Living", ubicado en el sector Barbasquillo, Manta.</span>
+                <span className="text-sm text-justify leading-relaxed mb-3">Reserva y bloqueo comercial de la siguiente unidad perteneciente al Proyecto Inmobiliario "Arienzo Living", ubicado en el sector Barbasquillo, Manta.</span>
                 <div className="grid grid-cols-4 gap-3 bg-[#FCFBFA] border border-[#EAE3DC] p-3 rounded-md">
                   <div><span className="text-[8px] uppercase font-bold text-[#8C8A87] block">Unidad Inm.</span><span className="text-xs font-bold text-[#333333]">{propiedadActivaReserva?.unidad || propiedadActivaReserva?.numero || '---'}</span></div>
                   <div><span className="text-[8px] uppercase font-bold text-[#8C8A87] block">Nivel / Piso</span><span className="text-xs font-medium text-[#333333]">{propiedadActivaReserva?.piso || 'N/A'}</span></div>
